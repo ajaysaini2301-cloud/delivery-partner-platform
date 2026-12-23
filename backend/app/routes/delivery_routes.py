@@ -1,0 +1,235 @@
+"""HTTP routes for availability, delivery requests, offers, negotiation, chat and notifications.
+
+Handlers stay thin: authorization via route guards, business rules in services.
+"""
+
+from functools import wraps
+
+from flask import Blueprint, g, jsonify, request
+
+from app.services import availability_service, delivery_service, message_service
+from app.services.authorization import AuthError
+from app.services.delivery_common import DeliveryError
+from app.utils.route_guards import require_approved_partner, require_authenticated, require_customer
+
+availability_bp = Blueprint("availability", __name__, url_prefix="/api/partner")
+customer_bp = Blueprint("customer_requests", __name__, url_prefix="/api/customer")
+partner_jobs_bp = Blueprint("partner_jobs", __name__, url_prefix="/api/partner")
+deliveries_bp = Blueprint("deliveries", __name__, url_prefix="/api/deliveries")
+notifications_bp = Blueprint("notifications", __name__, url_prefix="/api/notifications")
+
+
+def _body():
+    payload = request.get_json(silent=True)
+    return payload if isinstance(payload, dict) else {}
+
+
+def _respond(view):
+    """Translate service errors into the standard {"error": code} response."""
+
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        try:
+            response = view(*args, **kwargs)
+        except (DeliveryError, AuthError) as exc:
+            return jsonify({"error": exc.code}), exc.status
+        if isinstance(response, tuple):
+            body, status = response
+            return _no_store(jsonify(body)), status
+        return _no_store(jsonify(response))
+
+    return wrapped
+
+
+def _no_store(response):
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
+
+
+# ---- Partner availability (approved Partner, active partner role)
+@availability_bp.get("/availability")
+@require_approved_partner
+@_respond
+def get_availability():
+    return availability_service.get_availability(g.account)
+
+
+@availability_bp.put("/availability")
+@require_approved_partner
+@_respond
+def set_availability():
+    return availability_service.set_availability(g.account, _body())
+
+
+@availability_bp.put("/location")
+@require_approved_partner
+@_respond
+def update_location():
+    return availability_service.update_location(g.account, _body())
+
+
+# ---- Customer
+@customer_bp.get("/partners/nearby")
+@require_customer
+@_respond
+def nearby_partners():
+    return availability_service.nearby_partners(
+        g.account.user_id,
+        request.args.get("latitude"), request.args.get("longitude"), request.args.get("radius_km"),
+    )
+
+
+@customer_bp.post("/requests")
+@require_customer
+@_respond
+def create_request():
+    return delivery_service.create_request(g.account, _body()), 201
+
+
+@customer_bp.get("/requests")
+@require_customer
+@_respond
+def list_requests():
+    return delivery_service.list_customer_requests(
+        g.account, request.args.get("status"), request.args.get("limit"), request.args.get("offset")
+    )
+
+
+@customer_bp.post("/requests/<int:request_id>/offers")
+@require_customer
+@_respond
+def add_offers(request_id: int):
+    return delivery_service.add_offers(g.account, request_id, _body())
+
+
+@customer_bp.post("/requests/<int:request_id>/broadcast")
+@require_customer
+@_respond
+def broadcast(request_id: int):
+    return delivery_service.broadcast(g.account, request_id, _body())
+
+
+@customer_bp.post("/requests/<int:request_id>/cancel")
+@require_customer
+@_respond
+def cancel(request_id: int):
+    return delivery_service.cancel_request(g.account, request_id, _body())
+
+
+@customer_bp.post("/requests/<int:request_id>/release")
+@require_customer
+@_respond
+def release(request_id: int):
+    return delivery_service.release_partner(g.account, request_id)
+
+
+# ---- Partner offers and job execution
+@partner_jobs_bp.get("/offers")
+@require_approved_partner
+@_respond
+def list_offers():
+    return delivery_service.list_partner_offers(
+        g.account, request.args.get("status"), request.args.get("limit"), request.args.get("offset")
+    )
+
+
+@partner_jobs_bp.post("/offers/<int:offer_id>/accept")
+@require_approved_partner
+@_respond
+def accept_offer(offer_id: int):
+    return delivery_service.accept_offer(g.account, offer_id)
+
+
+@partner_jobs_bp.post("/offers/<int:offer_id>/decline")
+@require_approved_partner
+@_respond
+def decline_offer(offer_id: int):
+    return delivery_service.decline_offer(g.account, offer_id)
+
+
+@partner_jobs_bp.get("/deliveries")
+@require_approved_partner
+@_respond
+def list_deliveries():
+    return delivery_service.list_partner_deliveries(
+        g.account, request.args.get("status"), request.args.get("limit"), request.args.get("offset")
+    )
+
+
+@partner_jobs_bp.post("/deliveries/<int:request_id>/withdraw")
+@require_approved_partner
+@_respond
+def withdraw(request_id: int):
+    return delivery_service.withdraw_partner(g.account, request_id)
+
+
+@partner_jobs_bp.post("/deliveries/<int:request_id>/pickup")
+@require_approved_partner
+@_respond
+def pickup(request_id: int):
+    return delivery_service.mark_picked_up(g.account, request_id, _body())
+
+
+@partner_jobs_bp.post("/deliveries/<int:request_id>/complete")
+@require_approved_partner
+@_respond
+def complete(request_id: int):
+    return delivery_service.complete_delivery(g.account, request_id, _body())
+
+
+@partner_jobs_bp.post("/deliveries/<int:request_id>/fail")
+@require_approved_partner
+@_respond
+def fail(request_id: int):
+    return delivery_service.report_failure(g.account, request_id, _body())
+
+
+# ---- Shared by both parties of a delivery (participation enforced in the service)
+@deliveries_bp.get("/<int:request_id>")
+@require_authenticated
+@_respond
+def get_delivery(request_id: int):
+    return delivery_service.get_delivery(g.account, request_id)
+
+
+@deliveries_bp.post("/<int:request_id>/price")
+@require_authenticated
+@_respond
+def propose_price(request_id: int):
+    return delivery_service.propose_price(g.account, request_id, _body())
+
+
+@deliveries_bp.post("/<int:request_id>/confirm")
+@require_authenticated
+@_respond
+def confirm_price(request_id: int):
+    return delivery_service.confirm_price(g.account, request_id)
+
+
+@deliveries_bp.get("/<int:request_id>/messages")
+@require_authenticated
+@_respond
+def list_messages(request_id: int):
+    return message_service.list_messages(g.account, request_id, request.args.get("after_id"))
+
+
+@deliveries_bp.post("/<int:request_id>/messages")
+@require_authenticated
+@_respond
+def send_message(request_id: int):
+    return message_service.send_message(g.account, request_id, _body()), 201
+
+
+# ---- Notifications
+@notifications_bp.get("")
+@require_authenticated
+@_respond
+def list_notifications():
+    return message_service.list_notifications(g.account, request.args.get("unread_only"), request.args.get("limit"))
+
+
+@notifications_bp.post("/read")
+@require_authenticated
+@_respond
+def mark_read():
+    return message_service.mark_notifications_read(g.account, _body())

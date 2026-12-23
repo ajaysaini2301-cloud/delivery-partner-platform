@@ -1,0 +1,9 @@
+Flask
+Flask-Cors
+psycopg2-binary
+python-dotenv
+argon2-cffi
+pytest
+Pillow==13.0.0
+pypdf==7.4.2
+waitress

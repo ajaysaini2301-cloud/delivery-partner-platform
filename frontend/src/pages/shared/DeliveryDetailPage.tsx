@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom'
 import { getApiError } from '../../api'
 import ChatPanel from '../../components/delivery/ChatPanel'
 import DeliveryStatusBadge from '../../components/delivery/DeliveryStatusBadge'
+import DeliveryMap from '../../components/maps/DeliveryMap'
 import { ErrorCard, LoadingCard } from '../../components/partner/Feedback'
 import { usePolling } from '../../hooks/usePolling'
 import {
@@ -19,6 +20,7 @@ import {
   describeTiming,
   formatDateTime,
   formatMoney,
+  googleMapsDirectionsUrl,
 } from '../../utils/deliveryPresentation'
 
 const buttonPrimary =
@@ -240,6 +242,84 @@ function InvitePartners({ delivery, run, busy }: ActionsProps) {
   )
 }
 
+function validLocationPoint(
+  latitude: number | null | undefined,
+  longitude: number | null | undefined,
+): { latitude: number; longitude: number } | null {
+  if (typeof latitude !== 'number' || typeof longitude !== 'number') return null
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null
+  if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) return null
+  return { latitude, longitude }
+}
+
+function DeliveryLocationsCard({ delivery }: { delivery: DeliveryDetail }) {
+  const pickup = validLocationPoint(delivery.pickup_latitude, delivery.pickup_longitude)
+  const drop = validLocationPoint(delivery.drop_latitude, delivery.drop_longitude)
+  const isPartner = delivery.viewer_role === 'partner'
+
+  return (
+    <Card title="Pickup and drop-off map">
+      <div className="space-y-4">
+        <div className="grid gap-2 text-sm text-slate-700 sm:grid-cols-2">
+          <div className="rounded-xl bg-[#FFF7ED] px-3 py-2.5">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[#C2410C]">Pickup</p>
+            <p className="mt-0.5 break-words text-slate-800">{delivery.pickup_address}</p>
+          </div>
+          <div className="rounded-xl bg-slate-100 px-3 py-2.5">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Drop-off</p>
+            <p className="mt-0.5 break-words text-slate-800">{delivery.drop_address}</p>
+          </div>
+        </div>
+
+        {pickup || drop ? (
+          <DeliveryMap
+            pickup={pickup ?? { latitude: null, longitude: null }}
+            drop={drop}
+            className="h-72 sm:h-80"
+          />
+        ) : (
+          <p className="rounded-xl border border-dashed border-slate-300 bg-[#F9FAFB] px-4 py-4 text-sm leading-6 text-slate-600">
+            Map coordinates are not available for this delivery. Use the addresses above to coordinate pickup and drop-off.
+          </p>
+        )}
+
+        {isPartner && (pickup || drop) && (
+          <div className="flex flex-wrap gap-3">
+            {pickup && (
+              <a
+                href={googleMapsDirectionsUrl(pickup.latitude, pickup.longitude)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#F97316] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#EA580C] focus:outline-none focus:ring-4 focus:ring-orange-200"
+              >
+                Navigate to pickup
+                <span aria-hidden="true">↗</span>
+              </a>
+            )}
+            {drop && (
+              <a
+                href={googleMapsDirectionsUrl(drop.latitude, drop.longitude)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-xl border border-[#F97316] bg-white px-4 py-2.5 text-sm font-semibold text-[#C2410C] hover:bg-[#FFF7ED] focus:outline-none focus:ring-4 focus:ring-orange-200"
+              >
+                Navigate to drop-off
+                <span aria-hidden="true">↗</span>
+              </a>
+            )}
+          </div>
+        )}
+
+        {isPartner && pickup && !drop && (
+          <p className="text-xs leading-5 text-slate-500">
+            Drop-off map coordinates are not available for this delivery. Use the drop-off address above.
+          </p>
+        )}
+      </div>
+    </Card>
+  )
+}
+
 function DeliveryDetailPage() {
   const params = useParams()
   const requestId = Number(params.requestId)
@@ -308,6 +388,8 @@ function DeliveryDetailPage() {
           </p>
         )}
       </section>
+
+      <DeliveryLocationsCard delivery={data} />
 
       {actionError && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{actionError}</div>}
 

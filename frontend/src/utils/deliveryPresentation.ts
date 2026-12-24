@@ -34,6 +34,10 @@ export function formatDateTime(value: string | null | undefined): string {
   return Number.isNaN(date.getTime()) ? '-' : date.toLocaleString()
 }
 
+export function googleMapsDirectionsUrl(latitude: number, longitude: number): string {
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${latitude},${longitude}`)}`
+}
+
 export function describeTiming(timing: Timing): string {
   if (timing.mode === 'now') return 'As soon as possible'
   if (timing.mode === 'within') return `Within ${timing.within_minutes} minutes`

@@ -42,7 +42,7 @@ _Working defaults chosen 2026-12-23 are recorded under Resolved decisions; revis
 
 ## Providers and operations
 - OTP/email/SMS provider.
-- Maps/geocoding provider.
+- Maps/geocoding provider (resolved for booking and assigned-delivery location UI; see Resolved decisions).
 - Payment provider, if platform payments are used.
 - Push notification provider.
 - Object/file storage provider.
@@ -90,6 +90,15 @@ _Working defaults chosen 2026-12-23 are recorded under Resolved decisions; revis
 ### Operational hardening (2026-12-23)
 - Decision: failed logins are throttled per identifier (5 failures / 15 minutes, HTTP 429 `too_many_login_attempts`); responses carry baseline security headers and `X-Request-ID`; API requests are logged as method/path/status/duration only; `/api/health` and `/api/health/ready` probes; Docker, Nginx and CI configuration added. IP-based and distributed rate limiting (needs a proxy/Redis) and a WAF are not implemented.
 - User-approved choice: delegated by the user ("make it professional"), 2026-12-23.
+
+### Location search and Google Maps (2026-12-24)
+- Decision: Customer booking and assigned-delivery views use Google Maps Platform in the browser: Maps JavaScript API for the route preview, Places API (New) Autocomplete plus Place Details with the Essentials fields `formattedAddress` and `location`, and Geocoding API only for current-location lookup or marker drag-end reverse geocoding. Autocomplete queries are debounced (~350 ms), limited to India region codes, started at 3 characters, and use a fresh `AutocompleteSessionToken` per selection session. The browser API key is supplied only through `VITE_GOOGLE_MAPS_API_KEY` (never a server secret), with HTTP referrer restrictions, API restrictions to those three APIs, quotas and billing/budget alerts; keys are not committed or shown in chat. A missing key, rejected key or failed map load shows a clear setup/error message; no fake or simulated map is rendered.
+- Booking requires both pickup and drop-off coordinates in the UI and submits both pairs to the existing `delivery_requests` columns. The backend API keeps drop-off coordinates optional as a pair for backward compatibility with existing clients. Assigned Partners receive the delivery coordinates through the existing shared delivery-detail API (non-participants still receive 404), see both points on the read-only map and get external Google Maps directions links for pickup and drop-off. Customer detail also shows the read-only map. No database migration or schema change was needed (existing `delivery_requests` columns and pair/range constraints are reused).
+- Google India pricing (official pricing page checked 2026-12-16) is pay-as-you-go with separate monthly per-SKU free usage caps, not unlimited free usage: 70,000 events each for Dynamic Maps, Autocomplete Requests, Place Details Essentials and Geocoding on India-eligible billing accounts, after which per-1,000 rates apply; Autocomplete Session Usage is unlimited when session tokens are used correctly. Quotas and budget alerts are required because usage beyond the caps is billable.
+- Options considered: Google Maps Platform versus another provider/manual coordinates only; browser key versus server proxy; new columns versus reusing existing address/coordinate columns; making drop coordinates mandatory in the backend API versus keeping them optional as a pair.
+- User-approved choice: User approved the 8-part plan with "yes start kar do" on 2026-12-24, including Google Maps Platform in the browser, existing columns, and frontend-enforced pickup + drop coordinates. Real key provisioning remains an operator setup step.
+- Date: 2026-12-24
+- Documents/tasks affected: `06-api-and-ui-planning.md`, `09-open-decisions.md`, `frontend/src/pages/customer/CreateRequestPage.tsx`, `frontend/src/pages/shared/DeliveryDetailPage.tsx`, `frontend/src/components/maps/`, `frontend/src/utils/googleMaps.ts`, `frontend/src/utils/deliveryPresentation.ts`, `frontend/.env.example`, `backend/tests/test_delivery_flow.py`; no migration/schema change.
 
 ## Decision discipline
 For each decision, record:

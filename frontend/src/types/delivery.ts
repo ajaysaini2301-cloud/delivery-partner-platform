@@ -159,6 +159,8 @@ export interface CreateRequestInput {
   pickup_latitude: number
   pickup_longitude: number
   drop_address: string
+  drop_latitude: number
+  drop_longitude: number
   timing_mode: TimingMode
   within_minutes?: number
   scheduled_at?: string

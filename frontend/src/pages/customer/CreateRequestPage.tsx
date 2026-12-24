@@ -1,31 +1,47 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getApiError } from '../../api'
+import DeliveryMap from '../../components/maps/DeliveryMap'
+import LocationPickerField from '../../components/maps/LocationPickerField'
+import type { LocationPickerSelection } from '../../components/maps/LocationPickerField'
 import { customerService } from '../../services/deliveryService'
 import type { AssignmentMode, CreateRequestInput, NearbyPartner, PricingMode, TimingMode } from '../../types/delivery'
-import { deliveryErrorMessage, geolocationMessage, requestCurrentPosition } from '../../utils/deliveryPresentation'
+import { deliveryErrorMessage } from '../../utils/deliveryPresentation'
+import { googleMapsErrorMessage, reverseGeocode } from '../../utils/googleMaps'
+import type { Coordinates } from '../../utils/googleMaps'
 
 const inputClass =
-  'mt-1 block w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200'
+  'mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#F97316] focus:outline-none focus:ring-2 focus:ring-[#F97316]/20'
 const labelClass = 'block text-sm font-medium text-slate-700'
 
 type Errors = Partial<Record<string, string>>
+type LocationNotice = { tone: 'info' | 'error'; message: string }
+
+function numberInRange(value: string, min: number, max: number): number | null {
+  if (value.trim() === '') return null
+  const parsed = Number(value)
+  return Number.isFinite(parsed) && parsed >= min && parsed <= max ? parsed : null
+}
 
 function validNumber(value: string, min: number, max: number): boolean {
-  if (value.trim() === '') return false
-  const parsed = Number(value)
-  return Number.isFinite(parsed) && parsed >= min && parsed <= max
+  return numberInRange(value, min, max) !== null
 }
 
 function CreateRequestPage() {
   const navigate = useNavigate()
+  const pickupGeocodeSequence = useRef(0)
+  const dropGeocodeSequence = useRef(0)
+
   const [description, setDescription] = useState('')
   const [notes, setNotes] = useState('')
   const [pickupAddress, setPickupAddress] = useState('')
-  const [latitude, setLatitude] = useState('')
-  const [longitude, setLongitude] = useState('')
+  const [pickupLatitude, setPickupLatitude] = useState('')
+  const [pickupLongitude, setPickupLongitude] = useState('')
   const [dropAddress, setDropAddress] = useState('')
+  const [dropLatitude, setDropLatitude] = useState('')
+  const [dropLongitude, setDropLongitude] = useState('')
+  const [locationNotice, setLocationNotice] = useState<LocationNotice | null>(null)
   const [timingMode, setTimingMode] = useState<TimingMode>('now')
   const [withinMinutes, setWithinMinutes] = useState('60')
   const [scheduledAt, setScheduledAt] = useState('')
@@ -37,34 +53,162 @@ function CreateRequestPage() {
   const [selected, setSelected] = useState<number[]>([])
   const [errors, setErrors] = useState<Errors>({})
   const [formError, setFormError] = useState('')
-  const [locating, setLocating] = useState(false)
   const [searching, setSearching] = useState(false)
   const [submitting, setSubmitting] = useState(false)
 
-  async function useMyLocation() {
-    setLocating(true)
+  function clearErrors(...keys: string[]) {
+    setErrors((current) => {
+      if (!keys.some((key) => current[key])) return current
+      const next = { ...current }
+      for (const key of keys) delete next[key]
+      return next
+    })
+  }
+
+  function applyPickupSelection(selection: LocationPickerSelection) {
+    pickupGeocodeSequence.current += 1
+    setPickupLatitude(selection.latitude.toFixed(6))
+    setPickupLongitude(selection.longitude.toFixed(6))
+    setPickupAddress(selection.address ?? '')
+    setNearby(null)
+    setLocationNotice(null)
     setFormError('')
+    clearErrors('pickupAddress', 'pickupLocation')
+  }
+
+  function applyDropSelection(selection: LocationPickerSelection) {
+    dropGeocodeSequence.current += 1
+    setDropLatitude(selection.latitude.toFixed(6))
+    setDropLongitude(selection.longitude.toFixed(6))
+    setDropAddress(selection.address ?? '')
+    setLocationNotice(null)
+    setFormError('')
+    clearErrors('dropAddress', 'dropLocation')
+  }
+
+  function handlePickupAddressChange(value: string) {
+    pickupGeocodeSequence.current += 1
+    setPickupAddress(value)
+    setLocationNotice(null)
+    clearErrors('pickupAddress')
+  }
+
+  function handleDropAddressChange(value: string) {
+    dropGeocodeSequence.current += 1
+    setDropAddress(value)
+    setLocationNotice(null)
+    clearErrors('dropAddress')
+  }
+
+  function handlePickupLatitudeChange(value: string) {
+    pickupGeocodeSequence.current += 1
+    setPickupLatitude(value)
+    setNearby(null)
+    setLocationNotice(null)
+    clearErrors('pickupLocation')
+  }
+
+  function handlePickupLongitudeChange(value: string) {
+    pickupGeocodeSequence.current += 1
+    setPickupLongitude(value)
+    setNearby(null)
+    setLocationNotice(null)
+    clearErrors('pickupLocation')
+  }
+
+  function handleDropLatitudeChange(value: string) {
+    dropGeocodeSequence.current += 1
+    setDropLatitude(value)
+    setLocationNotice(null)
+    clearErrors('dropLocation')
+  }
+
+  function handleDropLongitudeChange(value: string) {
+    dropGeocodeSequence.current += 1
+    setDropLongitude(value)
+    setLocationNotice(null)
+    clearErrors('dropLocation')
+  }
+
+  async function handlePickupDrag(coords: Coordinates) {
+    const sequence = ++pickupGeocodeSequence.current
+    setPickupLatitude(coords.latitude.toFixed(6))
+    setPickupLongitude(coords.longitude.toFixed(6))
+    setNearby(null)
+    setFormError('')
+    clearErrors('pickupLocation')
+    setLocationNotice({ tone: 'info', message: 'Updating pickup address…' })
     try {
-      const position = await requestCurrentPosition()
-      setLatitude(position.latitude.toFixed(6))
-      setLongitude(position.longitude.toFixed(6))
-      setNearby(null)
+      const address = await reverseGeocode(coords)
+      if (sequence !== pickupGeocodeSequence.current) return
+      if (address) {
+        setPickupAddress(address)
+        clearErrors('pickupAddress')
+        setLocationNotice(null)
+      } else {
+        setPickupAddress('')
+        setLocationNotice({
+          tone: 'error',
+          message: 'No address was found for the new pickup pin. Enter the pickup address manually.',
+        })
+      }
     } catch (failure) {
-      setFormError(geolocationMessage(failure instanceof Error ? failure.message : ''))
-    } finally {
-      setLocating(false)
+      if (sequence !== pickupGeocodeSequence.current) return
+      setPickupAddress('')
+      setLocationNotice({
+        tone: 'error',
+        message: `Pickup pin moved, but its address could not be fetched. ${googleMapsErrorMessage(failure)}`,
+      })
+    }
+  }
+
+  async function handleDropDrag(coords: Coordinates) {
+    const sequence = ++dropGeocodeSequence.current
+    setDropLatitude(coords.latitude.toFixed(6))
+    setDropLongitude(coords.longitude.toFixed(6))
+    setFormError('')
+    clearErrors('dropLocation')
+    setLocationNotice({ tone: 'info', message: 'Updating drop-off address…' })
+    try {
+      const address = await reverseGeocode(coords)
+      if (sequence !== dropGeocodeSequence.current) return
+      if (address) {
+        setDropAddress(address)
+        clearErrors('dropAddress')
+        setLocationNotice(null)
+      } else {
+        setDropAddress('')
+        setLocationNotice({
+          tone: 'error',
+          message: 'No address was found for the new drop-off pin. Enter the drop-off address manually.',
+        })
+      }
+    } catch (failure) {
+      if (sequence !== dropGeocodeSequence.current) return
+      setDropAddress('')
+      setLocationNotice({
+        tone: 'error',
+        message: `Drop-off pin moved, but its address could not be fetched. ${googleMapsErrorMessage(failure)}`,
+      })
     }
   }
 
   async function findPartners() {
-    if (!validNumber(latitude, -90, 90) || !validNumber(longitude, -180, 180)) {
-      setErrors((current) => ({ ...current, location: 'Enter the pickup latitude and longitude first.' }))
+    if (!validNumber(pickupLatitude, -90, 90) || !validNumber(pickupLongitude, -180, 180)) {
+      setErrors((current) => ({
+        ...current,
+        pickupLocation: 'Enter valid pickup coordinates or choose a pickup point on the map first.',
+      }))
       return
     }
     setSearching(true)
     setFormError('')
     try {
-      const result = await customerService.nearbyPartners(Number(latitude), Number(longitude), Number(radius) || 10)
+      const result = await customerService.nearbyPartners(
+        Number(pickupLatitude),
+        Number(pickupLongitude),
+        Number(radius) || 10,
+      )
       setNearby(result.partners)
       setSelected((current) => current.filter((id) => result.partners.some((partner) => partner.partner_id === id)))
     } catch (failure) {
@@ -79,8 +223,11 @@ function CreateRequestPage() {
     if (description.trim().length < 3) next.description = 'Describe the item (at least 3 characters).'
     if (pickupAddress.trim().length < 5) next.pickupAddress = 'Enter the pickup address.'
     if (dropAddress.trim().length < 5) next.dropAddress = 'Enter the drop-off address.'
-    if (!validNumber(latitude, -90, 90) || !validNumber(longitude, -180, 180)) {
-      next.location = 'Enter valid pickup coordinates or use your current location.'
+    if (!validNumber(pickupLatitude, -90, 90) || !validNumber(pickupLongitude, -180, 180)) {
+      next.pickupLocation = 'Choose a pickup address suggestion, use your current location, drag the pickup pin, or enter valid pickup coordinates.'
+    }
+    if (!validNumber(dropLatitude, -90, 90) || !validNumber(dropLongitude, -180, 180)) {
+      next.dropLocation = 'Choose a drop-off address suggestion, use your current location, drag the drop-off pin, or enter valid drop-off coordinates.'
     }
     if (!/^\d{1,5}(\.\d{1,2})?$/.test(price.trim()) || Number(price) < 10 || Number(price) > 50000) {
       next.price = 'Enter an amount between 10 and 50000 (up to two decimals).'
@@ -110,9 +257,11 @@ function CreateRequestPage() {
       product_description: description.trim(),
       product_notes: notes.trim() || undefined,
       pickup_address: pickupAddress.trim(),
-      pickup_latitude: Number(latitude),
-      pickup_longitude: Number(longitude),
+      pickup_latitude: Number(pickupLatitude),
+      pickup_longitude: Number(pickupLongitude),
       drop_address: dropAddress.trim(),
+      drop_latitude: Number(dropLatitude),
+      drop_longitude: Number(dropLongitude),
       timing_mode: timingMode,
       pricing_mode: pricingMode,
       price: price.trim(),
@@ -136,6 +285,15 @@ function CreateRequestPage() {
   const fieldError = (key: string) =>
     errors[key] ? <p role="alert" className="mt-1 text-xs text-rose-700">{errors[key]}</p> : null
 
+  const pickupMapPoint = {
+    latitude: numberInRange(pickupLatitude, -90, 90),
+    longitude: numberInRange(pickupLongitude, -180, 180),
+  }
+  const dropMapPoint = {
+    latitude: numberInRange(dropLatitude, -90, 90),
+    longitude: numberInRange(dropLongitude, -180, 180),
+  }
+
   return (
     <form onSubmit={(event) => void submit(event)} noValidate className="mx-auto max-w-3xl space-y-6">
       <header>
@@ -158,29 +316,101 @@ function CreateRequestPage() {
         </label>
       </fieldset>
 
-      <fieldset className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <fieldset className="space-y-5 rounded-2xl border border-orange-100 bg-[#F9FAFB] p-5 shadow-sm">
         <legend className="px-1 text-sm font-semibold text-slate-900">Pickup and drop-off</legend>
-        <label className={labelClass}>Pickup address
-          <input value={pickupAddress} onChange={(e) => setPickupAddress(e.target.value)} maxLength={300} className={inputClass} />
-          {fieldError('pickupAddress')}
-        </label>
-        <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-          <label className={labelClass}>Pickup latitude
-            <input value={latitude} onChange={(e) => { setLatitude(e.target.value); setNearby(null) }} inputMode="decimal" className={inputClass} />
-          </label>
-          <label className={labelClass}>Pickup longitude
-            <input value={longitude} onChange={(e) => { setLongitude(e.target.value); setNearby(null) }} inputMode="decimal" className={inputClass} />
-          </label>
-          <button type="button" disabled={locating} onClick={() => void useMyLocation()}
-            className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-60">
-            {locating ? 'Locating…' : 'Use my location'}
-          </button>
+
+        <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4">
+          <div className="flex items-center gap-2">
+            <span className="grid h-6 w-6 place-items-center rounded-full bg-[#F97316] text-xs font-bold text-white" aria-hidden="true">1</span>
+            <h2 className="text-sm font-semibold text-slate-900">Pickup location</h2>
+          </div>
+          <LocationPickerField
+            id="pickup_address"
+            label="Pickup address"
+            address={pickupAddress}
+            onAddressChange={handlePickupAddressChange}
+            onSelectLocation={applyPickupSelection}
+            error={errors.pickupAddress}
+            placeholder="Search shop, building, or street"
+          />
+          <div>
+            <p className="text-xs text-slate-500">Or edit the pickup coordinates manually if needed.</p>
+            <div className="mt-2 grid gap-3 sm:grid-cols-2">
+              <label className={labelClass}>Pickup latitude
+                <input value={pickupLatitude} onChange={(e) => handlePickupLatitudeChange(e.target.value)} inputMode="decimal" className={inputClass} />
+              </label>
+              <label className={labelClass}>Pickup longitude
+                <input value={pickupLongitude} onChange={(e) => handlePickupLongitudeChange(e.target.value)} inputMode="decimal" className={inputClass} />
+              </label>
+            </div>
+          </div>
+          {fieldError('pickupLocation')}
         </div>
-        {fieldError('location')}
-        <label className={labelClass}>Drop-off address
-          <input value={dropAddress} onChange={(e) => setDropAddress(e.target.value)} maxLength={300} className={inputClass} />
-          {fieldError('dropAddress')}
-        </label>
+
+        <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4">
+          <div className="flex items-center gap-2">
+            <span className="grid h-6 w-6 place-items-center rounded-full bg-slate-900 text-xs font-bold text-white" aria-hidden="true">2</span>
+            <h2 className="text-sm font-semibold text-slate-900">Drop-off location</h2>
+          </div>
+          <LocationPickerField
+            id="drop_address"
+            label="Drop-off address"
+            address={dropAddress}
+            onAddressChange={handleDropAddressChange}
+            onSelectLocation={applyDropSelection}
+            error={errors.dropAddress}
+            placeholder="Search house, building, or street"
+          />
+          <div>
+            <p className="text-xs text-slate-500">Or edit the drop-off coordinates manually if needed.</p>
+            <div className="mt-2 grid gap-3 sm:grid-cols-2">
+              <label className={labelClass}>Drop-off latitude
+                <input value={dropLatitude} onChange={(e) => handleDropLatitudeChange(e.target.value)} inputMode="decimal" className={inputClass} />
+              </label>
+              <label className={labelClass}>Drop-off longitude
+                <input value={dropLongitude} onChange={(e) => handleDropLongitudeChange(e.target.value)} inputMode="decimal" className={inputClass} />
+              </label>
+            </div>
+          </div>
+          {fieldError('dropLocation')}
+        </div>
+
+        <div className="rounded-2xl border border-orange-200 bg-white p-4">
+          <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold text-slate-900">Delivery route preview</h2>
+              <p className="mt-0.5 text-xs leading-5 text-slate-500">
+                Search for an address to place a pin, then drag either marker to adjust the exact point.
+              </p>
+            </div>
+            <div className="flex items-center gap-3 text-xs font-medium text-slate-600">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full bg-[#F97316]" aria-hidden="true" />
+                Pickup
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full bg-slate-900" aria-hidden="true" />
+                Drop-off
+              </span>
+            </div>
+          </div>
+          <DeliveryMap
+            pickup={pickupMapPoint}
+            drop={dropMapPoint}
+            editable
+            onPickupChange={(coords) => void handlePickupDrag(coords)}
+            onDropChange={(coords) => void handleDropDrag(coords)}
+            className="h-80"
+          />
+          {locationNotice && (
+            <p
+              role={locationNotice.tone === 'error' ? 'alert' : 'status'}
+              className={`mt-3 text-xs leading-5 ${locationNotice.tone === 'error' ? 'text-rose-700' : 'text-slate-600'}`}
+            >
+              {locationNotice.message}
+            </p>
+          )}
+        </div>
       </fieldset>
 
       <fieldset className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -223,11 +453,11 @@ function CreateRequestPage() {
         <legend className="px-1 text-sm font-semibold text-slate-900">Who can take it</legend>
         <div className="flex flex-wrap gap-4 text-sm text-slate-700">
           <label className="flex items-center gap-2">
-            <input type="radio" name="assignment" checked={assignmentMode === 'open'} onChange={() => setAssignmentMode('open')} />
+            <input type="radio" name="assignment" checked={assignmentMode === 'open'} onChange={() => setAssignmentMode('open')} className="accent-[#F97316]" />
             Open to nearby partners
           </label>
           <label className="flex items-center gap-2">
-            <input type="radio" name="assignment" checked={assignmentMode === 'selected'} onChange={() => setAssignmentMode('selected')} />
+            <input type="radio" name="assignment" checked={assignmentMode === 'selected'} onChange={() => setAssignmentMode('selected')} className="accent-[#F97316]" />
             Choose specific partners
           </label>
         </div>
@@ -237,7 +467,7 @@ function CreateRequestPage() {
           </label>
           {assignmentMode === 'selected' && (
             <button type="button" disabled={searching} onClick={() => void findPartners()}
-              className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-60">
+              className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-[#F9FAFB] focus:outline-none focus:ring-2 focus:ring-[#F97316]/40 disabled:opacity-60">
               {searching ? 'Searching…' : 'Find nearby partners'}
             </button>
           )}
@@ -255,7 +485,8 @@ function CreateRequestPage() {
                 <label className="flex items-center gap-2 text-sm text-slate-700">
                   <input type="checkbox" checked={selected.includes(partner.partner_id)}
                     onChange={(e) => setSelected((cur) => e.target.checked
-                      ? [...cur, partner.partner_id].slice(0, 5) : cur.filter((id) => id !== partner.partner_id))} />
+                      ? [...cur, partner.partner_id].slice(0, 5) : cur.filter((id) => id !== partner.partner_id))}
+                    className="accent-[#F97316]" />
                   {partner.display_name} · {partner.distance_km} km away
                 </label>
               </li>
@@ -266,7 +497,7 @@ function CreateRequestPage() {
       </fieldset>
 
       <button type="submit" disabled={submitting}
-        className="w-full rounded-xl bg-indigo-700 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-800 focus:outline-none focus:ring-4 focus:ring-indigo-200 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto">
+        className="w-full rounded-xl bg-[#F97316] px-5 py-3 text-sm font-semibold text-white hover:bg-[#EA580C] focus:outline-none focus:ring-4 focus:ring-orange-200 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto">
         {submitting ? 'Creating…' : 'Create request'}
       </button>
     </form>

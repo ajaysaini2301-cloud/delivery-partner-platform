@@ -256,3 +256,93 @@ def test_lazy_expiry_releases_reservation_and_expires_requests(env, test_db_conn
         cursor.execute("UPDATE delivery_requests SET expires_at = NOW() - INTERVAL '1 minute' WHERE id = %s", (created["id"],))
     assert with_session(env, cust.token).get(f"/api/deliveries/{created['id']}").get_json()["status"] == "expired"
     assert client.get("/api/partner/offers").get_json()["items"] == []
+
+
+def test_location_coordinate_validation_and_missing_locations(env, test_db_connection):
+    cust = customer(test_db_connection, "loc-val-cust")
+    client = with_session(env, cust.token)
+    invalid_coordinates = (
+        {"pickup_latitude": 91},
+        {"pickup_latitude": -90.1},
+        {"pickup_longitude": 181},
+        {"pickup_longitude": -180.1},
+        {"pickup_latitude": True},
+        {"pickup_longitude": "not-a-number"},
+        {"pickup_latitude": None},
+        {"pickup_longitude": ""},
+        {"pickup_latitude": "", "pickup_longitude": ""},
+        {"drop_latitude": PUNE[0]},
+        {"drop_longitude": PUNE[1]},
+        {"drop_latitude": PUNE[0], "drop_longitude": None},
+        {"drop_latitude": None, "drop_longitude": PUNE[1]},
+        {"drop_latitude": 90.5, "drop_longitude": PUNE[1]},
+        {"drop_latitude": PUNE[0], "drop_longitude": -181},
+        {"drop_latitude": False, "drop_longitude": PUNE[1]},
+    )
+    for overrides in invalid_coordinates:
+        response = client.post("/api/customer/requests", json=request_body(**overrides))
+        assert response.status_code == 400 and response.get_json() == {"error": "invalid_location"}, overrides
+    for removed in (
+        ("pickup_latitude",),
+        ("pickup_longitude",),
+        ("pickup_latitude", "pickup_longitude"),
+    ):
+        body = request_body()
+        for field in removed:
+            body.pop(field)
+        response = client.post("/api/customer/requests", json=body)
+        assert response.status_code == 400 and response.get_json() == {"error": "invalid_location"}, removed
+    for overrides in ({"pickup_address": "abc"}, {"drop_address": ""}):
+        response = client.post("/api/customer/requests", json=request_body(**overrides))
+        assert response.status_code == 400 and response.get_json() == {"error": "invalid_address"}, overrides
+    # Existing API clients that omit drop coordinates remain accepted; the booking UI requires both points.
+    legacy = make_request(env, cust)
+    assert (legacy["pickup_latitude"], legacy["pickup_longitude"]) == PUNE
+    assert legacy["drop_latitude"] is None and legacy["drop_longitude"] is None
+
+
+def test_location_coordinates_persist_and_are_scoped_to_assigned_parties(env, test_db_connection):
+    partner = approved_partner(test_db_connection, "loc-map-partner")
+    other_partner = approved_partner(test_db_connection, "loc-map-other")
+    partner_client = go_online(env, partner)
+    go_online(env, other_partner, FAR)
+    cust = customer(test_db_connection, "loc-map-cust")
+    other_cust = customer(test_db_connection, "loc-map-other-cust")
+    drop = (18.5312, 73.8445)
+
+    created = make_request(
+        env,
+        cust,
+        drop_latitude=drop[0],
+        drop_longitude=drop[1],
+        assignment_mode="selected",
+        partner_ids=[partner.user_id],
+    )
+    assert (created["pickup_latitude"], created["pickup_longitude"]) == PUNE
+    assert (created["drop_latitude"], created["drop_longitude"]) == drop
+    anonymous = env.test_client()
+    assert anonymous.get(f"/api/deliveries/{created['id']}").status_code == 401
+    assert anonymous.get("/api/partner/offers").status_code == 401
+    with test_db_connection.cursor() as cursor:
+        cursor.execute(
+            """SELECT pickup_latitude, pickup_longitude, drop_latitude, drop_longitude
+               FROM delivery_requests WHERE id = %s""",
+            (created["id"],),
+        )
+        assert cursor.fetchone() == (*PUNE, *drop)
+
+    offers = partner_client.get("/api/partner/offers").get_json()["items"]
+    assert len(offers) == 1
+    assert not ({"pickup_latitude", "pickup_longitude", "drop_latitude", "drop_longitude"} & set(offers[0]))
+    assert partner_client.get(f"/api/deliveries/{created['id']}").status_code == 404
+
+    accepted = partner_client.post(f"/api/partner/offers/{offers[0]['offer_id']}/accept")
+    assert accepted.status_code == 200
+    partner_detail = accepted.get_json()
+    assert (partner_detail["pickup_latitude"], partner_detail["pickup_longitude"]) == PUNE
+    assert (partner_detail["drop_latitude"], partner_detail["drop_longitude"]) == drop
+
+    owner_detail = with_session(env, cust.token).get(f"/api/deliveries/{created['id']}").get_json()
+    assert (owner_detail["drop_latitude"], owner_detail["drop_longitude"]) == drop
+    assert with_session(env, other_cust.token).get(f"/api/deliveries/{created['id']}").status_code == 404
+    assert with_session(env, other_partner.token).get(f"/api/deliveries/{created['id']}").status_code == 404

@@ -4,6 +4,7 @@ import type {
   AdminAccount,
   AdminApplicationDetailResponse,
   AdminApplicationListResponse,
+  AdminApplicationSummaryResponse,
   AdminReviewPayload,
   AdminReviewResponse,
 } from '../types/admin'
@@ -66,6 +67,14 @@ export const adminService = {
     if (input.offset !== undefined) params.offset = input.offset
     return api
       .get<AdminApplicationListResponse>('/api/admin/partner-applications', { params })
+      .then(({ data }) => data)
+  },
+
+  getApplicationSummary(search?: string) {
+    const params: Record<string, string> = {}
+    if (search) params.search = search
+    return api
+      .get<AdminApplicationSummaryResponse>('/api/admin/partner-applications/summary', { params })
       .then(({ data }) => data)
   },
 

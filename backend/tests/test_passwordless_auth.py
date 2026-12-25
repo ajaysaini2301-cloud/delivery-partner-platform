@@ -106,6 +106,7 @@ def test_email_registration_and_passwordless_login(auth_env, test_db_connection,
     assert user["mobile"] is None
     assert user["roles"] == ["customer"]
     assert user["active_role"] == "customer"
+    assert user["partner_approval_status"] is None
     assert any(
         header.startswith(f"{SESSION_COOKIE}=") and "Path=/api" in header
         for header in logged_in.headers.getlist("Set-Cookie")
@@ -221,3 +222,4 @@ def test_partner_registration_uses_single_channel_and_keeps_approval_gate(
     user = logged_in.get_json()["user"]
     assert user["roles"] == ["partner"]
     assert user["active_role"] is None
+    assert user["partner_approval_status"] is None

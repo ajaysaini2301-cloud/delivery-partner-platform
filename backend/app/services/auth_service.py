@@ -12,6 +12,7 @@ from app.services.authorization import (
     authenticate,
     ensure_role_assigned,
     load_account_for_session,
+    load_partner_approval_status,
     token_hash,
 )
 from app.services.otp_service import (
@@ -264,6 +265,9 @@ def verify_login_otp(identifier, otp) -> tuple[str, dict]:
                     "UPDATE users SET active_role = 'customer', updated_at = NOW() WHERE id = %s",
                     (user[0],),
                 )
+            partner_approval_status = (
+                load_partner_approval_status(conn, user[0]) if "partner" in roles else None
+            )
             token = secrets.token_urlsafe(48)
             conn.execute(
                 """INSERT INTO user_sessions (user_id, session_token_hash, expires_at)
@@ -277,6 +281,7 @@ def verify_login_otp(identifier, otp) -> tuple[str, dict]:
         "email": user[3],
         "roles": roles,
         "active_role": active_role,
+        "partner_approval_status": partner_approval_status,
     }
 
 
@@ -305,3 +310,27 @@ def switch_role(token: str, role: str) -> dict:
                 (role, account.user_id),
             )
             return {"active_role": role}
+
+
+def add_partner_role(token: str) -> dict:
+    """Assign partner capability to an active Customer without switching roles.
+
+    Approval remains required before the active role can become partner; the
+    customer role and active_role stay unchanged.
+    """
+    with get_db_connection() as conn:
+        with conn.transaction():
+            account = load_account_for_session(conn, token_hash(token), lock=True)
+            if account is None:
+                raise AuthError("unauthenticated", 401)
+            if account.active_role != "customer" or "customer" not in account.roles:
+                raise AuthError("customer_role_required", 403)
+            if "partner" not in account.roles:
+                conn.execute(
+                    """INSERT INTO user_roles (user_id, role)
+                       VALUES (%s, 'partner')
+                       ON CONFLICT (user_id, role) DO NOTHING""",
+                    (account.user_id,),
+                )
+            updated = load_account_for_session(conn, token_hash(token), lock=True)
+            return updated.as_user()

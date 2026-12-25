@@ -95,6 +95,18 @@ def list_partner_applications():
     return jsonify(payload)
 
 
+@admin_bp.get("/partner-applications/summary")
+@require_admin
+def get_partner_application_summary():
+    try:
+        payload = admin_service.get_partner_application_summary(
+            search=request.args.get("search"),
+        )
+    except AdminError as exc:
+        return _error(exc.code, exc.status)
+    return jsonify(payload)
+
+
 @admin_bp.get("/partner-applications/<int:user_id>")
 @require_admin
 def get_partner_application(user_id: int):

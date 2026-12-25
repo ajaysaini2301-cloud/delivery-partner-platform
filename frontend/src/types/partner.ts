@@ -108,5 +108,6 @@ export interface UploadProgress {
 
 export interface PartnerOutletContext {
   user: AuthUser
+  onUserChange: (user: AuthUser) => void
   onLoggedOut: (message?: string, isError?: boolean) => void
 }

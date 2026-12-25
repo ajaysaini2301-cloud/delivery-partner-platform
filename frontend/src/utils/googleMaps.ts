@@ -32,6 +32,115 @@ export const GOOGLE_MAPS_SETUP_MESSAGE =
 export const GOOGLE_MAPS_AUTH_FAILURE_MESSAGE =
   'Google Maps rejected the API key. Check frontend/.env, the key restrictions (allowed HTTP referrers and APIs), billing and quota, then reload the page.'
 
+export interface PlaceSearchResult {
+  id: string
+  primary: string
+  secondary: string
+  address: string
+  latitude: number
+  longitude: number
+}
+
+interface PhotonFeature {
+  properties?: {
+    osm_id?: number | string
+    osm_type?: string
+    name?: string
+    housenumber?: string
+    street?: string
+    district?: string
+    city?: string
+    county?: string
+    state?: string
+    postcode?: string
+    country?: string
+  }
+  geometry?: { coordinates?: [number, number] }
+}
+
+interface NominatimResult {
+  display_name?: string
+  lat?: string
+  lon?: string
+  error?: string
+}
+
+async function fetchJson(url: string): Promise<unknown> {
+  let response: Response
+  try {
+    response = await fetch(url, { headers: { Accept: 'application/json' } })
+  } catch {
+    throw new GoogleMapsError(
+      'Address lookup failed. Check your internet connection and try again.',
+      'geocode_failed',
+    )
+  }
+  if (!response.ok) {
+    throw new GoogleMapsError(
+      'Address lookup is temporarily unavailable. Try again in a moment.',
+      'geocode_failed',
+    )
+  }
+  return response.json()
+}
+
+export async function searchAddressSuggestions(query: string, limit = 5): Promise<PlaceSearchResult[]> {
+  const trimmed = query.trim()
+  if (trimmed.length < 3) return []
+  const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(trimmed)}&limit=${limit}&lang=en&bbox=68,6,97,36`
+  const data = (await fetchJson(url)) as { features?: PhotonFeature[] }
+  const features = Array.isArray(data.features) ? data.features : []
+  const results: PlaceSearchResult[] = []
+  for (const feature of features) {
+    const coordinates = feature.geometry?.coordinates
+    if (!coordinates || coordinates.length < 2) continue
+    const [longitude, latitude] = coordinates
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) continue
+    const props = feature.properties ?? {}
+    const name = (props.name ?? '').trim()
+    const street = [props.housenumber, props.street].filter(Boolean).join(' ').trim()
+    const primary = name || street || (props.city ?? '').trim() || trimmed
+    const segments = [name, street, props.district, props.city, props.state, props.postcode, props.country]
+      .map((part) => (part ?? '').trim())
+      .filter((part) => part.length > 0)
+    const unique = segments.filter((part, index) => segments.indexOf(part) === index)
+    const address = unique.length > 0 ? unique.join(', ') : primary
+    const secondary = unique.filter((part) => part !== primary).join(', ')
+    results.push({
+      id: `${props.osm_type ?? 'osm'}-${props.osm_id ?? `${latitude},${longitude}`}-${results.length}`,
+      primary,
+      secondary,
+      address,
+      latitude,
+      longitude,
+    })
+  }
+  return results
+}
+
+async function osmGeocode(address: string): Promise<GeocodedAddress | null> {
+  const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=in&accept-language=en&q=${encodeURIComponent(address)}`
+  const data = (await fetchJson(url)) as NominatimResult[] | NominatimResult
+  const results = Array.isArray(data) ? data : [data]
+  const first = results[0]
+  if (!first || first.error) return null
+  const latitude = Number(first.lat)
+  const longitude = Number(first.lon)
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null
+  return {
+    address: first.display_name?.trim() || address.trim(),
+    latitude,
+    longitude,
+  }
+}
+
+async function osmReverse(coords: Coordinates): Promise<string | null> {
+  const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=en&lat=${coords.latitude}&lon=${coords.longitude}`
+  const data = (await fetchJson(url)) as NominatimResult
+  if (!data || data.error) return null
+  return data.display_name?.trim() || null
+}
+
 const SCRIPT_ID = 'dpp-google-maps-script'
 const CALLBACK_NAME = '__dppGoogleMapsInit'
 let loadingPromise: Promise<void> | null = null
@@ -149,24 +258,48 @@ export function loadGoogleMaps(): Promise<void> {
 }
 
 export async function reverseGeocode(coords: Coordinates): Promise<string | null> {
-  await loadGoogleMaps()
-  const geocoder = new google.maps.Geocoder()
-  try {
-    const response = await geocoder.geocode({
-      location: { lat: coords.latitude, lng: coords.longitude },
-    })
-    const address = response.results[0]?.formatted_address?.trim()
-    return address || null
-  } catch (failure) {
-    const code = typeof failure === 'object' && failure !== null && 'code' in failure
-      ? String((failure as { code?: unknown }).code)
-      : ''
-    if (code === 'ZERO_RESULTS') return null
-    throw new GoogleMapsError(
-      'The address could not be fetched for that map point. Check the Geocoding API configuration and try again.',
-      'geocode_failed',
-    )
+  if (googleMapsConfigured()) {
+    try {
+      await loadGoogleMaps()
+      const geocoder = new google.maps.Geocoder()
+      const response = await geocoder.geocode({
+        location: { lat: coords.latitude, lng: coords.longitude },
+      })
+      const address = response.results[0]?.formatted_address?.trim()
+      if (address) return address
+    } catch {
+      // Fall back to OpenStreetMap reverse geocoding below.
+    }
   }
+  return osmReverse(coords)
+}
+
+export interface GeocodedAddress {
+  address: string
+  latitude: number
+  longitude: number
+}
+
+export async function geocodeAddress(address: string): Promise<GeocodedAddress | null> {
+  if (googleMapsConfigured()) {
+    try {
+      await loadGoogleMaps()
+      const geocoder = new google.maps.Geocoder()
+      const response = await geocoder.geocode({ address, region: 'in' })
+      const first = response.results[0]
+      const location = first?.geometry?.location
+      if (first && location) {
+        return {
+          address: first.formatted_address?.trim() || address.trim(),
+          latitude: location.lat(),
+          longitude: location.lng(),
+        }
+      }
+    } catch {
+      // Fall back to OpenStreetMap geocoding below.
+    }
+  }
+  return osmGeocode(address)
 }
 
 export function googleMapsErrorMessage(error: unknown): string {

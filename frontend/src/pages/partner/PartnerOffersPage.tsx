@@ -2,13 +2,17 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getApiError } from '../../api'
 import { ErrorCard, LoadingCard } from '../../components/partner/Feedback'
-import { usePolling } from '../../hooks/usePolling'
+import { SHARED_POLL_KEYS, useSharedPolling } from '../../context/SharedPolling'
 import { partnerJobService } from '../../services/deliveryService'
 import { deliveryErrorMessage, describeTiming, formatDateTime, formatMoney } from '../../utils/deliveryPresentation'
 
 function PartnerOffersPage() {
   const navigate = useNavigate()
-  const { data, error, loading, reload } = usePolling(() => partnerJobService.listOffers('pending'), 6000)
+  const { data, error, loading, reload } = useSharedPolling(
+    SHARED_POLL_KEYS.partnerPendingOffers,
+    () => partnerJobService.listOffers('pending'),
+    6000,
+  )
   const [busyId, setBusyId] = useState<number | null>(null)
   const [actionError, setActionError] = useState('')
 

@@ -116,6 +116,7 @@ def test_route_guards_enforce_active_role_and_keep_customer_independent(monkeypa
     me_response = client.get("/api/test/me")
     assert me_response.status_code == 200
     assert me_response.get_json()["user"]["active_role"] == "customer"
+    assert me_response.get_json()["user"]["partner_approval_status"] == "pending"
 
 
 def test_route_guard_allows_partner_only_after_approval(monkeypatch):
@@ -291,6 +292,7 @@ def test_auth_me_and_switch_role_routes_use_server_authorization(test_db_connect
     assert user["id"] == user_id
     assert user["active_role"] == "customer"
     assert user["roles"] == ["customer", "partner"]
+    assert user["partner_approval_status"] is None
 
     denied = client.post("/api/auth/switch-role", json={"role": "partner"})
     assert denied.status_code == 403
@@ -303,3 +305,87 @@ def test_auth_me_and_switch_role_routes_use_server_authorization(test_db_connect
 
     refreshed = client.get("/api/auth/me")
     assert refreshed.get_json()["user"]["active_role"] == "partner"
+    assert refreshed.get_json()["user"]["partner_approval_status"] == "approved"
+
+
+def test_add_partner_role_assigns_role_without_switching_or_approving(
+    test_db_connection, monkeypatch
+):
+    monkeypatch.setenv("SECRET_KEY", "test-secret-key-with-at-least-32-characters")
+    token = "authz-add-partner-token"
+    user_id, _digest = _insert_authz_account(
+        test_db_connection, token, suffix="5", roles=("customer",), active_role="customer"
+    )
+    monkeypatch.setattr(auth_service, "get_db_connection", lambda: _ConnectionAdapter(test_db_connection))
+
+    added = auth_service.add_partner_role(token)
+    assert added["roles"] == ["customer", "partner"]
+    assert added["active_role"] == "customer"
+    assert added["partner_approval_status"] is None
+
+    repeated = auth_service.add_partner_role(token)
+    assert repeated["roles"] == ["customer", "partner"]
+    assert repeated["active_role"] == "customer"
+
+    with test_db_connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT role FROM user_roles WHERE user_id = %s ORDER BY role", (user_id,)
+        )
+        assert cursor.fetchall() == [("customer",), ("partner",)]
+        cursor.execute("SELECT active_role FROM users WHERE id = %s", (user_id,))
+        assert cursor.fetchone() == ("customer",)
+        cursor.execute("SELECT COUNT(*) FROM partner_profiles WHERE user_id = %s", (user_id,))
+        assert cursor.fetchone() == (0,)
+
+    with pytest.raises(AuthError) as exc:
+        auth_service.switch_role(token, "partner")
+    assert (exc.value.code, exc.value.status) == ("partner_approval_required", 403)
+    with test_db_connection.cursor() as cursor:
+        cursor.execute("SELECT active_role FROM users WHERE id = %s", (user_id,))
+        assert cursor.fetchone() == ("customer",)
+
+
+def test_add_partner_role_route_requires_active_customer_session(test_db_connection, monkeypatch):
+    monkeypatch.setenv("SECRET_KEY", "test-secret-key-with-at-least-32-characters")
+    adapter_factory = lambda: _ConnectionAdapter(test_db_connection)
+    monkeypatch.setattr(authorization, "get_db_connection", adapter_factory)
+    monkeypatch.setattr(auth_service, "get_db_connection", adapter_factory)
+
+    app = Flask(__name__)
+    app.register_blueprint(auth_bp)
+    anonymous = app.test_client()
+    missing = anonymous.post("/api/auth/add-partner-role")
+    assert missing.status_code == 401
+    assert missing.get_json() == {"error": "unauthenticated"}
+
+    customer_token = "authz-add-partner-route-customer"
+    customer_id, _ = _insert_authz_account(
+        test_db_connection,
+        customer_token,
+        suffix="6",
+        roles=("customer",),
+        active_role="customer",
+    )
+    customer_client = app.test_client()
+    customer_client.set_cookie(authorization.SESSION_COOKIE, customer_token)
+    response = customer_client.post("/api/auth/add-partner-role")
+    assert response.status_code == 200
+    user = response.get_json()["user"]
+    assert user["id"] == customer_id
+    assert user["roles"] == ["customer", "partner"]
+    assert user["active_role"] == "customer"
+    assert user["partner_approval_status"] is None
+
+    partner_token = "authz-add-partner-route-partner"
+    _insert_authz_account(
+        test_db_connection,
+        partner_token,
+        suffix="7",
+        roles=("partner",),
+        active_role=None,
+    )
+    partner_client = app.test_client()
+    partner_client.set_cookie(authorization.SESSION_COOKIE, partner_token)
+    denied = partner_client.post("/api/auth/add-partner-role")
+    assert denied.status_code == 403
+    assert denied.get_json() == {"error": "customer_role_required"}

@@ -100,6 +100,13 @@ _Working defaults chosen 2026-12-23 are recorded under Resolved decisions; revis
 - Date: 2026-12-24
 - Documents/tasks affected: `06-api-and-ui-planning.md`, `09-open-decisions.md`, `frontend/src/pages/customer/CreateRequestPage.tsx`, `frontend/src/pages/shared/DeliveryDetailPage.tsx`, `frontend/src/components/maps/`, `frontend/src/utils/googleMaps.ts`, `frontend/src/utils/deliveryPresentation.ts`, `frontend/.env.example`, `backend/tests/test_delivery_flow.py`; no migration/schema change.
 
+### Customer to Delivery Partner role acquisition (P3-14, 2026-12-25)
+- Decision: An authenticated active account whose `active_role` is `customer` can add the assigned `partner` role through `POST /api/auth/add-partner-role` and the Account panel's "Become a Delivery Partner" action. The endpoint does not require a new OTP, does not switch `active_role` away from `customer`, does not create a partner profile or approval, and is idempotent when the partner role is already assigned. Non-customer active accounts receive `403 customer_role_required`. Existing Partner profile/KYC onboarding and Admin review apply unchanged; switching `active_role` to `partner` still requires approval. No schema migration was needed because `user_roles` already supports multiple role capabilities. Other accounts with partner capability can use /api/auth/switch-role; partner role activation remains manual after approval.
+- Options considered: OTP re-verification during upgrade versus using the existing authenticated active customer session; auto-switching active role versus keeping customer active until manual switch; automatic partner approval versus existing Admin review. The conservative default was approved.
+- User-approved choice: User selected the proposed default with "P3-14 default se karo" on 2026-12-25.
+- Date: 2026-12-25
+- Documents/tasks affected: `backend/app/services/auth_service.py`, `backend/app/routes/auth_routes.py`, `backend/tests/test_authorization.py`, `frontend/src/AccountPanel.tsx`, `frontend/src/api.ts`, `backend/README.md`.
+
 ## Decision discipline
 For each decision, record:
 - Decision:

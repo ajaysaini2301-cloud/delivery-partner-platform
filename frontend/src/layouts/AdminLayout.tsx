@@ -83,12 +83,6 @@ function AdminLayout({ admin }: AdminLayoutProps) {
               </p>
               <p className="max-w-[14rem] truncate text-xs text-slate-500">{admin.email}</p>
             </div>
-            <Link
-              to="/"
-              className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            >
-              Main site
-            </Link>
             <button
               type="button"
               disabled={loggingOut}

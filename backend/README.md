@@ -51,7 +51,7 @@ SMS delivery is an adapter interface only because no SMS provider has been selec
 
 `DEV_MODE` defaults to `false`. For local-only terminal OTPs, set `DEV_MODE=true` and both `FLASK_ENV=development` and `APP_ENV=development`. When enabled, real provider delivery is skipped and generated codes are printed only by the backend process; they are never returned to the frontend/API. The flag is ignored unless all three conditions match, so production settings cannot enable this path. Never set `DEV_MODE=true` in production.
 
-The active role is account-wide (`users.active_role`) and must be one of the account's assigned roles; switching a role updates it for every session of that account. Verified customer registrations start with `active_role=customer`. Partner-only registrations keep `active_role` empty until KYC approval, but an active account with an assigned `partner` role can access the Partner onboarding workspace to complete its profile and KYC. Switching the active role to `partner` remains blocked with `403 partner_approval_required` until the KYC application is approved. Approval never switches the active role automatically and does not represent delivery availability or Online status.
+The active role is account-wide (`users.active_role`) and must be one of the account's assigned roles; switching a role updates it for every session of that account. Verified customer registrations start with `active_role=customer`. Partner-only registrations keep `active_role` empty until KYC approval, but an active account with an assigned `partner` role can access the Partner onboarding workspace to complete its profile and KYC. Switching the active role to `partner` remains blocked with `403 partner_approval_required` until the KYC application is approved. Approval never switches the active role automatically and does not represent delivery availability or Online status. An authenticated active account with active role `customer` can add the assigned `partner` role via `POST /api/auth/add-partner-role`; this is idempotent, keeps `active_role=customer`, and does not create a profile or approval. Partner onboarding uses the existing profile/KYC flow, and approval is still required before switching the active role.
 
 ## Admin authentication and provisioning
 
@@ -124,6 +124,7 @@ All routes below require an active Admin session (`@require_admin`). Missing/exp
 | Method | Path | Purpose |
 |---|---|---|
 | `GET` | `/api/admin/partner-applications` | List, filter, search and paginate Partner applications |
+| `GET` | `/api/admin/partner-applications/summary` | Per-status application counts (optional `search` filter) |
 | `GET` | `/api/admin/partner-applications/<user_id>` | Detail, current KYC document metadata, review history and allowed actions |
 | `GET` | `/api/admin/partner-applications/<user_id>/photo` | Fetch the private profile photo inline |
 | `GET` | `/api/admin/partner-applications/<user_id>/documents/<document_id>/file` | Download a private KYC document with attachment headers |
@@ -133,6 +134,7 @@ List rules:
 
 - Query parameters: optional `status` (one of the KYC statuses), `search` (max 100 characters; case-insensitive substring over full name, email and mobile, or exact user ID), `limit` (1–50, default 20) and `offset` (0–1,000,000, default 0). Invalid filters return `400 invalid_filter`; invalid pagination returns `400 invalid_pagination`.
 - Response: `{"items": [...], "pagination": {"total", "limit", "offset", "has_more"}, "filters": {"status", "search"}}`. Items include applicant contact summary, city/state, KYC and approval statuses, submission/update timestamps and `has_profile_photo`. Ordering is most recently submitted first, then most recently updated. Storage keys are never returned.
+- Summary endpoint accepts optional `search` using the same validation; invalid search returns `400 invalid_filter`. Response: `{"status_counts": {...all KYC statuses...}, "total", "search"}` with zero counts included for every status.
 
 Detail and file rules:
 

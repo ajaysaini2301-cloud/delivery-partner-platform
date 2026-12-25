@@ -25,6 +25,7 @@ export interface AuthUser {
   email: string | null
   roles: UserRole[]
   active_role: UserRole | null
+  partner_approval_status: string | null
 }
 
 export interface RegisterInput {
@@ -106,5 +107,9 @@ export const authApi = {
 
   switchRole(role: UserRole) {
     return api.post<{ active_role: UserRole }>('/api/auth/switch-role', { role }).then(({ data }) => data)
+  },
+
+  addPartnerRole() {
+    return api.post<{ user: AuthUser }>('/api/auth/add-partner-role').then(({ data }) => data)
   },
 }

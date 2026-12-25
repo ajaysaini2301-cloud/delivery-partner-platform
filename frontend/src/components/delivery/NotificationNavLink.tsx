@@ -1,9 +1,13 @@
 import { NavLink } from 'react-router-dom'
-import { usePolling } from '../../hooks/usePolling'
+import { SHARED_POLL_KEYS, useSharedPolling } from '../../context/SharedPolling'
 import { notificationService } from '../../services/deliveryService'
 
 function NotificationNavLink({ to }: { to: string }) {
-  const { data } = usePolling(() => notificationService.list(true), 20000)
+  const { data } = useSharedPolling(
+    SHARED_POLL_KEYS.notifications,
+    () => notificationService.list(),
+    20000,
+  )
   const unread = data?.unread_count ?? 0
   return (
     <NavLink to={to} end

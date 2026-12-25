@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getApiError } from '../../api'
 import { ErrorCard, LoadingCard } from '../../components/partner/Feedback'
+import { SHARED_POLL_KEYS, useSharedPolling } from '../../context/SharedPolling'
 import { usePolling } from '../../hooks/usePolling'
 import { availabilityService, partnerJobService } from '../../services/deliveryService'
 import {
@@ -10,13 +11,22 @@ import {
   geolocationMessage,
   requestCurrentPosition,
 } from '../../utils/deliveryPresentation'
+import { parseLatitude, parseLongitude } from '../../utils/deliveryValidation'
 
 const LOCATION_REFRESH_MS = 120_000
 
 function PartnerDashboardPage() {
-  const { data, error, loading, reload } = usePolling(availabilityService.get, 15000)
+  const { data, error, loading, reload } = useSharedPolling(
+    SHARED_POLL_KEYS.partnerAvailability,
+    availabilityService.get,
+    15000,
+  )
   const active = usePolling(() => partnerJobService.listDeliveries('active', 0, 5), 15000)
-  const offers = usePolling(() => partnerJobService.listOffers('pending', 0, 1), 10000)
+  const offers = useSharedPolling(
+    SHARED_POLL_KEYS.partnerPendingOffers,
+    () => partnerJobService.listOffers('pending'),
+    10000,
+  )
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState('')
   const [manual, setManual] = useState({ latitude: '', longitude: '' })
@@ -83,6 +93,11 @@ function PartnerDashboardPage() {
   const statusStyle = data.status === 'online' ? 'bg-emerald-100 text-emerald-800'
     : data.status === 'busy' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700'
   const pendingOffers = offers.data?.total ?? 0
+  const manualLatitude = parseLatitude(manual.latitude)
+  const manualLongitude = parseLongitude(manual.longitude)
+  const manualLatitudeValue = manualLatitude.value
+  const manualLongitudeValue = manualLongitude.value
+  const manualValid = manualLatitudeValue !== null && manualLongitudeValue !== null
 
   return (
     <div className="space-y-5">
@@ -112,19 +127,51 @@ function PartnerDashboardPage() {
         </button>
         {actionError && <p role="alert" className="mt-3 text-sm text-rose-700">{actionError}</p>}
         {needsManual && !online && (
-          <form className="mt-4 flex flex-wrap items-end gap-2" onSubmit={(event) => {
+          <form className="mt-4 flex flex-wrap items-start gap-2" onSubmit={(event) => {
             event.preventDefault()
-            void goOnline(Number(manual.latitude), Number(manual.longitude))
+            if (manualLatitudeValue === null || manualLongitudeValue === null) return
+            void goOnline(manualLatitudeValue, manualLongitudeValue)
           }}>
-            {(['latitude', 'longitude'] as const).map((key) => (
-              <label key={key} className="text-xs font-medium capitalize text-slate-600">
-                {key}
-                <input value={manual[key]} onChange={(e) => setManual({ ...manual, [key]: e.target.value })} inputMode="decimal"
-                  className="mt-1 block w-36 rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-              </label>
-            ))}
-            <button type="submit" disabled={busy || !manual.latitude || !manual.longitude}
-              className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 disabled:opacity-60">
+            <label className="text-xs font-medium capitalize text-slate-600">
+              Latitude
+              <input
+                value={manual.latitude}
+                onChange={(e) => setManual({ ...manual, latitude: e.target.value })}
+                inputMode="decimal"
+                aria-invalid={manual.latitude.trim() !== '' && manualLatitudeValue === null}
+                className={`mt-1 block w-36 rounded-xl border px-3 py-2 text-sm ${
+                  manual.latitude.trim() !== '' && manualLatitudeValue === null
+                    ? 'border-rose-400'
+                    : 'border-slate-300'
+                }`}
+              />
+              {manual.latitude.trim() !== '' && manualLatitude.error && (
+                <span role="alert" className="mt-1 block max-w-40 text-xs font-normal normal-case text-rose-700">
+                  {manualLatitude.error}
+                </span>
+              )}
+            </label>
+            <label className="text-xs font-medium capitalize text-slate-600">
+              Longitude
+              <input
+                value={manual.longitude}
+                onChange={(e) => setManual({ ...manual, longitude: e.target.value })}
+                inputMode="decimal"
+                aria-invalid={manual.longitude.trim() !== '' && manualLongitudeValue === null}
+                className={`mt-1 block w-36 rounded-xl border px-3 py-2 text-sm ${
+                  manual.longitude.trim() !== '' && manualLongitudeValue === null
+                    ? 'border-rose-400'
+                    : 'border-slate-300'
+                }`}
+              />
+              {manual.longitude.trim() !== '' && manualLongitude.error && (
+                <span role="alert" className="mt-1 block max-w-40 text-xs font-normal normal-case text-rose-700">
+                  {manualLongitude.error}
+                </span>
+              )}
+            </label>
+            <button type="submit" disabled={busy || !manualValid}
+              className="mt-5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 disabled:opacity-60">
               Go online with these coordinates
             </button>
           </form>

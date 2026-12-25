@@ -65,7 +65,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   unauthenticated: 'Your session has expired. Please log in again.',
   active_role_required: 'Switch to the right role on your account page to use this section.',
   role_not_assigned: 'This account does not have the required role.',
-  partner_approval_required: 'Your partner application must be approved before you can use this.',
+  partner_approval_required: 'Partner operations unlock after admin approval of your KYC application and switching your active role to Delivery Partner.',
   account_unavailable: 'This account is not available.',
   network_error: 'Could not reach the server. Check your connection and try again.',
   invalid_location: 'Enter a valid latitude (-90 to 90) and longitude (-180 to 180).',

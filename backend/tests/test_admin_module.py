@@ -290,6 +290,7 @@ def test_admin_application_routes_require_admin_session(admin_env, test_db_conne
     anonymous = admin_env.test_client()
     requests_to_check = (
         ("get", "/api/admin/partner-applications", None),
+        ("get", "/api/admin/partner-applications/summary", None),
         ("get", "/api/admin/partner-applications/1", None),
         ("get", "/api/admin/partner-applications/1/photo", None),
         ("get", "/api/admin/partner-applications/1/documents/1/file", None),
@@ -366,6 +367,35 @@ def test_admin_application_list_filters_searches_and_paginates(admin_env, test_d
     assert any(row["user_id"] == asha.user_id for row in by_email["items"])
     wildcard = client.get("/api/admin/partner-applications?search=%25").get_json()
     assert wildcard["items"] == []
+
+    summary = client.get("/api/admin/partner-applications/summary")
+    assert summary.status_code == 200
+    assert summary.headers["Cache-Control"] == "private, no-store"
+    assert summary.get_json() == {
+        "status_counts": {
+            "not_submitted": 0,
+            "draft": 1,
+            "submitted": 1,
+            "under_review": 1,
+            "approved": 0,
+            "rejected": 0,
+            "resubmission_required": 0,
+        },
+        "total": 3,
+        "search": None,
+    }
+    filtered_summary = client.get(
+        "/api/admin/partner-applications/summary?search=RAVI"
+    ).get_json()
+    assert filtered_summary["total"] == 1
+    assert filtered_summary["search"] == "RAVI"
+    assert filtered_summary["status_counts"]["under_review"] == 1
+    assert filtered_summary["status_counts"]["submitted"] == 0
+    invalid_summary = client.get(
+        "/api/admin/partner-applications/summary?search=" + "x" * 101
+    )
+    assert invalid_summary.status_code == 400
+    assert invalid_summary.get_json() == {"error": "invalid_filter"}
 
     page_one = client.get("/api/admin/partner-applications?limit=1&offset=0").get_json()
     assert len(page_one["items"]) == 1

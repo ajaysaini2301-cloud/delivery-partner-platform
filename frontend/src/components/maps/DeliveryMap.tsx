@@ -95,7 +95,7 @@ function DeliveryMap({
 
     if (!googleMapsConfigured()) {
       setLoading(false)
-      setError(GOOGLE_MAPS_SETUP_MESSAGE)
+      setError('')
       return
     }
 
@@ -233,6 +233,26 @@ function DeliveryMap({
   }, [ready, pickup.latitude, pickup.longitude, drop?.latitude, drop?.longitude, editable])
 
   const hasPoint = normalizedPoint(pickup) !== null || normalizedPoint(drop) !== null
+
+  if (!googleMapsConfigured()) {
+    return (
+      <div className={`relative overflow-hidden rounded-2xl border border-[#FED7AA] bg-[#F9FAFB] ${className}`}>
+        <div
+          role="alert"
+          className="flex h-full min-h-56 flex-col items-center justify-center gap-3 px-5 py-8 text-center"
+        >
+          <span
+            className="grid h-10 w-10 place-items-center rounded-full bg-[#FFF7ED] text-lg font-bold text-[#F97316]"
+            aria-hidden="true"
+          >
+            !
+          </span>
+          <p className="text-sm font-semibold text-slate-900">Map setup required</p>
+          <p className="max-w-lg text-sm leading-6 text-slate-600">{GOOGLE_MAPS_SETUP_MESSAGE}</p>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className={`relative overflow-hidden rounded-2xl border border-[#FED7AA] bg-[#F9FAFB] ${className}`}>

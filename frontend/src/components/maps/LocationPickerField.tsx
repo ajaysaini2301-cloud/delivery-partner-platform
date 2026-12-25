@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import {
-  GOOGLE_MAPS_SETUP_MESSAGE,
   googleMapsConfigured,
   googleMapsErrorMessage,
   loadGoogleMaps,
   reverseGeocode,
+  searchAddressSuggestions,
 } from '../../utils/googleMaps'
 import { geolocationMessage, requestCurrentPosition } from '../../utils/deliveryPresentation'
 
@@ -29,7 +29,10 @@ interface SuggestionOption {
   id: string
   primary: string
   secondary: string
-  prediction: google.maps.places.PlacePrediction
+  prediction?: google.maps.places.PlacePrediction
+  address?: string
+  latitude?: number
+  longitude?: number
 }
 
 interface SearchFeedback {
@@ -97,16 +100,7 @@ function LocationPickerField({
       setSearching(false)
       setSuggestions([])
       setOpen(false)
-      setFeedback(query.length > 0 && !configured
-        ? { tone: 'setup', message: GOOGLE_MAPS_SETUP_MESSAGE }
-        : null)
-      return
-    }
-    if (!configured) {
-      setSearching(false)
-      setSuggestions([])
-      setOpen(false)
-      setFeedback({ tone: 'setup', message: GOOGLE_MAPS_SETUP_MESSAGE })
+      setFeedback(null)
       return
     }
 
@@ -115,29 +109,48 @@ function LocationPickerField({
     const timer = window.setTimeout(() => {
       void (async () => {
         try {
-          await loadGoogleMaps()
-          if (sequence !== sequenceRef.current) return
-          if (!sessionTokenRef.current) {
-            sessionTokenRef.current = new google.maps.places.AutocompleteSessionToken()
-          }
-          const response = await google.maps.places.AutocompleteSuggestion.fetchAutocompleteSuggestions({
-            input: query,
-            includedRegionCodes: ['in'],
-            language: 'en',
-            sessionToken: sessionTokenRef.current,
-          })
-          if (sequence !== sequenceRef.current) return
-          const options: SuggestionOption[] = []
-          for (const item of response.suggestions) {
-            const prediction = item.placePrediction
-            if (!prediction) continue
-            options.push({
-              id: prediction.placeId,
-              primary: prediction.mainText?.text ?? prediction.text.text,
-              secondary: prediction.secondaryText?.text ?? '',
-              prediction,
+          if (configured) {
+            await loadGoogleMaps()
+            if (sequence !== sequenceRef.current) return
+            if (!sessionTokenRef.current) {
+              sessionTokenRef.current = new google.maps.places.AutocompleteSessionToken()
+            }
+            const response = await google.maps.places.AutocompleteSuggestion.fetchAutocompleteSuggestions({
+              input: query,
+              includedRegionCodes: ['in'],
+              language: 'en',
+              sessionToken: sessionTokenRef.current,
             })
+            if (sequence !== sequenceRef.current) return
+            const options: SuggestionOption[] = []
+            for (const item of response.suggestions) {
+              const prediction = item.placePrediction
+              if (!prediction) continue
+              options.push({
+                id: prediction.placeId,
+                primary: prediction.mainText?.text ?? prediction.text.text,
+                secondary: prediction.secondaryText?.text ?? '',
+                prediction,
+              })
+            }
+            setSuggestions(options)
+            setSearching(false)
+            setOpen(options.length > 0)
+            setFeedback(options.length === 0
+              ? { tone: 'info', message: 'No matching places found. Try a more specific address or enter it manually.' }
+              : null)
+            return
           }
+          const results = await searchAddressSuggestions(query)
+          if (sequence !== sequenceRef.current) return
+          const options: SuggestionOption[] = results.map((result) => ({
+            id: result.id,
+            primary: result.primary,
+            secondary: result.secondary,
+            address: result.address,
+            latitude: result.latitude,
+            longitude: result.longitude,
+          }))
           setSuggestions(options)
           setSearching(false)
           setOpen(options.length > 0)
@@ -162,24 +175,14 @@ function LocationPickerField({
     onAddressChange(value)
     setSearchTerm(value)
     setLocalError('')
+    setFeedback(null)
     if (!value.trim()) {
       sequenceRef.current += 1
       setSuggestions([])
       setSearching(false)
       setOpen(false)
-      setFeedback(null)
       sessionTokenRef.current = null
-      return
     }
-    if (!configured) {
-      sequenceRef.current += 1
-      setSuggestions([])
-      setSearching(false)
-      setOpen(false)
-      setFeedback({ tone: 'setup', message: GOOGLE_MAPS_SETUP_MESSAGE })
-      return
-    }
-    setFeedback(null)
   }
 
   async function chooseSuggestion(suggestion: SuggestionOption) {
@@ -190,20 +193,31 @@ function LocationPickerField({
     setLocalError('')
     setFeedback(null)
     try {
-      await loadGoogleMaps()
-      const place = suggestion.prediction.toPlace()
-      await place.fetchFields({ fields: ['formattedAddress', 'location'] })
-      const location = place.location
-      if (!location) {
+      let resolved: { address: string; latitude: number; longitude: number } | null = null
+      if (suggestion.prediction) {
+        await loadGoogleMaps()
+        const place = suggestion.prediction.toPlace()
+        await place.fetchFields({ fields: ['formattedAddress', 'location'] })
+        const location = place.location
+        if (location) {
+          resolved = {
+            address: place.formattedAddress?.trim() || suggestion.prediction.text.text,
+            latitude: location.lat(),
+            longitude: location.lng(),
+          }
+        }
+      } else if (typeof suggestion.latitude === 'number' && typeof suggestion.longitude === 'number') {
+        resolved = {
+          address: suggestion.address || suggestion.primary,
+          latitude: suggestion.latitude,
+          longitude: suggestion.longitude,
+        }
+      }
+      if (!resolved) {
         setLocalError('That place has no map pin. Try a different address or use your current location.')
         return
       }
-      const resolvedAddress = place.formattedAddress?.trim() || suggestion.prediction.text.text
-      onSelectLocation({
-        latitude: location.lat(),
-        longitude: location.lng(),
-        address: resolvedAddress,
-      })
+      onSelectLocation(resolved)
       sessionTokenRef.current = null
       setSearchTerm('')
       setSuggestions([])
@@ -282,9 +296,6 @@ function LocationPickerField({
             id={id}
             value={address}
             onChange={(event) => handleInputChange(event.target.value)}
-            onFocus={() => {
-              if (!configured) setFeedback({ tone: 'setup', message: GOOGLE_MAPS_SETUP_MESSAGE })
-            }}
             onKeyDown={handleKeyDown}
             role="combobox"
             aria-expanded={open && suggestions.length > 0}
@@ -340,6 +351,11 @@ function LocationPickerField({
           {locating ? 'Locating…' : 'Use my location'}
         </button>
       </div>
+      {!configured && (
+        <p className="mt-1.5 text-[11px] leading-4 text-slate-500">
+          Address search uses OpenStreetMap (© OpenStreetMap contributors) while no Google Maps API key is configured.
+        </p>
+      )}
       {searching && (
         <p role="status" className="mt-2 flex items-center gap-2 text-xs text-slate-500">
           <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-orange-200 border-t-[#F97316]" aria-hidden="true" />

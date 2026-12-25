@@ -1,11 +1,19 @@
 import { Link } from 'react-router-dom'
 import StatusFilterList from '../../components/delivery/StatusFilterList'
-import { usePolling } from '../../hooks/usePolling'
+import { SHARED_POLL_KEYS, useSharedPolling } from '../../context/SharedPolling'
 import { availabilityService, partnerJobService } from '../../services/deliveryService'
 
 function PartnerDeliveriesPage() {
-  const offers = usePolling(() => partnerJobService.listOffers('pending', 0, 1), 10000)
-  const availability = usePolling(availabilityService.get, 15000)
+  const offers = useSharedPolling(
+    SHARED_POLL_KEYS.partnerPendingOffers,
+    () => partnerJobService.listOffers('pending'),
+    10000,
+  )
+  const availability = useSharedPolling(
+    SHARED_POLL_KEYS.partnerAvailability,
+    availabilityService.get,
+    15000,
+  )
   const pendingOffers = offers.data?.total ?? 0
   const offline = availability.data?.status === 'offline'
 

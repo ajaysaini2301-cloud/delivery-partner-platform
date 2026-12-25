@@ -20,6 +20,7 @@ from app.routes.delivery_routes import (
 from app.routes.health_routes import health_bp
 from app.routes.partner_kyc_routes import partner_kyc_bp
 from app.routes.partner_profile_routes import partner_profile_bp
+from app.routes.service_routes import SERVICE_BLUEPRINTS
 
 
 def _configure_logging(app: Flask) -> None:
@@ -54,14 +55,15 @@ def create_app() -> Flask:
         resources={r"/api/*": {"origins": origins}},
         supports_credentials=True,
         allow_headers=["Content-Type"],
-        methods=["GET", "POST", "PUT", "OPTIONS"],
+        methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     )
     app.register_blueprint(health_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(partner_profile_bp)
     app.register_blueprint(partner_kyc_bp)
-    for blueprint in (availability_bp, customer_bp, partner_jobs_bp, deliveries_bp, notifications_bp):
+    for blueprint in (availability_bp, customer_bp, partner_jobs_bp, deliveries_bp, notifications_bp,
+                      *SERVICE_BLUEPRINTS):
         app.register_blueprint(blueprint)
 
     @app.before_request

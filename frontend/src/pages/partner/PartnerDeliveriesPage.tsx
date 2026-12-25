@@ -19,7 +19,7 @@ function PartnerDeliveriesPage() {
 
   return (
     <div>
-      <h1 className="mb-5 text-2xl font-semibold tracking-tight text-slate-900">My deliveries</h1>
+      <h1 className="mb-5 text-2xl font-semibold tracking-tight text-slate-900">My jobs</h1>
       {offline && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           <span>You are offline. Delivery offers only go to online partners.</span>

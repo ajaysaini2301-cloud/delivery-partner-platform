@@ -11,10 +11,28 @@ interface ChatPanelProps {
   requestId: number
   canSend: boolean
   tone?: ChatTone
+  /** Quote requests have one thread per Partner; the Customer picks which one. */
+  partnerId?: number
+  title?: string
+  hint?: string
+  closedLabel?: string
 }
 
-function ChatPanel({ requestId, canSend, tone = 'partner' }: ChatPanelProps) {
-  const { data, error, reload } = usePolling(() => deliveryService.messages(requestId), 5000, [requestId])
+function ChatPanel({
+  requestId,
+  canSend,
+  tone = 'partner',
+  partnerId,
+  title = 'Messages',
+  hint = 'Coordinate pickup details here. Do not share payment details or personal documents.',
+  closedLabel = 'Chat is closed for this delivery.',
+}: ChatPanelProps) {
+  const { data, error, reload } = usePolling(
+    () => deliveryService.messages(requestId, 0, partnerId),
+    5000,
+    [requestId, partnerId],
+  )
+  const sendAllowed = canSend && data?.can_send !== false
   const [body, setBody] = useState('')
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState('')
@@ -33,7 +51,7 @@ function ChatPanel({ requestId, canSend, tone = 'partner' }: ChatPanelProps) {
     setSending(true)
     setSendError('')
     try {
-      await deliveryService.sendMessage(requestId, text)
+      await deliveryService.sendMessage(requestId, text, partnerId)
       setBody('')
       reload()
     } catch (failure) {
@@ -51,11 +69,9 @@ function ChatPanel({ requestId, canSend, tone = 'partner' }: ChatPanelProps) {
       }`}
     >
       <h2 id="chat_title" className={`text-base ${isCustomer ? 'font-extrabold' : 'font-semibold'} text-slate-900`}>
-        Messages
+        {title}
       </h2>
-      <p className="mt-1 text-xs text-slate-500">
-        Coordinate pickup details here. Do not share payment details or personal documents.
-      </p>
+      <p className="mt-1 text-xs text-slate-500">{hint}</p>
       <div
         className={`mt-3 max-h-72 space-y-2 overflow-y-auto rounded-xl p-3 ${
           isCustomer ? 'bg-[#FFF9F4]' : 'bg-slate-50'
@@ -96,7 +112,7 @@ function ChatPanel({ requestId, canSend, tone = 'partner' }: ChatPanelProps) {
           {deliveryErrorMessage(error)}
         </p>
       )}
-      {canSend ? (
+      {sendAllowed ? (
         <form onSubmit={(event) => void submit(event)} className="mt-3 flex gap-2">
           <label className="sr-only" htmlFor="chat_input">
             Message
@@ -126,7 +142,7 @@ function ChatPanel({ requestId, canSend, tone = 'partner' }: ChatPanelProps) {
           </button>
         </form>
       ) : (
-        <p className="mt-3 text-xs text-slate-500">Chat is closed for this delivery.</p>
+        <p className="mt-3 text-xs text-slate-500">{closedLabel}</p>
       )}
       {sendError && (
         <p role="alert" className="mt-2 text-xs text-rose-700">

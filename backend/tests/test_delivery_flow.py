@@ -25,6 +25,14 @@ def approved_partner(connection, suffix):
                VALUES (%s, '1990-01-01', 'male', '1 Test Road', 'Pune', 'Maharashtra', '411001', 'approved', 'approved')""",
             (account.user_id,),
         )
+        # Delivery matching requires the Partner's own Admin-approved pickup-drop service (migration 010).
+        cursor.execute(
+            """INSERT INTO partner_services (partner_id, service_name, description, service_mode,
+                                             service_radius_km, approval_status)
+               VALUES (%s, 'Parcel delivery', 'Same-day parcel and document delivery across the city.',
+                       'pickup_drop', 50, 'approved')""",
+            (account.user_id,),
+        )
     return account
 
 
@@ -92,7 +100,7 @@ def test_full_delivery_flow_with_negotiation_chat_and_codes(env, test_db_connect
     partner_client = go_online(env, partner)
     cust = customer(test_db_connection, "flow-cust")
     cust_client = with_session(env, cust.token)
-    created = make_request(env, cust, assignment_mode="selected", partner_ids=[partner.user_id])
+    created = make_request(env, cust, assignment_mode="single", partner_ids=[partner.user_id])
     assert created["status"] == "open" and [o["status"] for o in created["offers"]] == ["pending"]
 
     offers = partner_client.get("/api/partner/offers").get_json()["items"]
@@ -315,7 +323,7 @@ def test_location_coordinates_persist_and_are_scoped_to_assigned_parties(env, te
         cust,
         drop_latitude=drop[0],
         drop_longitude=drop[1],
-        assignment_mode="selected",
+        assignment_mode="single",
         partner_ids=[partner.user_id],
     )
     assert (created["pickup_latitude"], created["pickup_longitude"]) == PUNE

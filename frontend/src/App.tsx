@@ -9,6 +9,9 @@ import NotFoundPage from './pages/NotFoundPage'
 const AdminApplicationDetailPage = lazy(() => import('./pages/admin/AdminApplicationDetailPage'))
 const AdminApplicationsPage = lazy(() => import('./pages/admin/AdminApplicationsPage'))
 const AdminLoginPage = lazy(() => import('./pages/admin/AdminLoginPage'))
+const AdminReportsPage = lazy(() => import('./pages/admin/AdminReportsPage'))
+const AdminServicesPage = lazy(() => import('./pages/admin/AdminServicesPage'))
+const NewRequestPage = lazy(() => import('./pages/customer/NewRequestPage'))
 const CreateRequestPage = lazy(() => import('./pages/customer/CreateRequestPage'))
 const CustomerDashboardPage = lazy(() => import('./pages/customer/CustomerDashboardPage'))
 const CustomerRequestsPage = lazy(() => import('./pages/customer/CustomerRequestsPage'))
@@ -17,7 +20,9 @@ const NotificationsPage = lazy(() => import('./pages/shared/NotificationsPage'))
 const PartnerDashboardPage = lazy(() => import('./pages/partner/PartnerDashboardPage'))
 const PartnerDeliveriesPage = lazy(() => import('./pages/partner/PartnerDeliveriesPage'))
 const PartnerOffersPage = lazy(() => import('./pages/partner/PartnerOffersPage'))
+const PartnerOpportunityPage = lazy(() => import('./pages/partner/PartnerOpportunityPage'))
 const PartnerProfilePage = lazy(() => import('./pages/partner/PartnerProfilePage'))
+const PartnerServicePage = lazy(() => import('./pages/partner/PartnerServicePage'))
 import AdminRoute from './routes/AdminRoute'
 import CustomerRoute from './routes/CustomerRoute'
 import PartnerRoute, { PartnerEntryRedirect, RequireActivePartner } from './routes/PartnerRoute'
@@ -843,11 +848,13 @@ function App() {
         <Route element={<RequireActivePartner />}>
           <Route path="dashboard" element={<PartnerDashboardPage />} />
           <Route path="offers" element={<PartnerOffersPage />} />
+          <Route path="offers/:offerId" element={<PartnerOpportunityPage />} />
           <Route path="deliveries" element={<PartnerDeliveriesPage />} />
           <Route path="deliveries/:requestId" element={<DeliveryDetailPage />} />
         </Route>
         <Route path="notifications" element={<NotificationsPage />} />
         <Route path="profile" element={<PartnerProfilePage />} />
+        <Route path="service" element={<PartnerServicePage />} />
         <Route path="profile/edit" element={<Navigate to="/partner/profile?edit=1" replace />} />
         <Route path="kyc" element={<Navigate to="/partner/profile?tab=kyc" replace />} />
         <Route path="kyc/status" element={<Navigate to="/partner/profile?tab=status" replace />} />
@@ -867,7 +874,8 @@ function App() {
         <Route index element={<Navigate to="/customer/dashboard" replace />} />
         <Route path="dashboard" element={<CustomerDashboardPage />} />
         <Route path="requests" element={<CustomerRequestsPage />} />
-        <Route path="requests/new" element={<CreateRequestPage />} />
+        <Route path="requests/new" element={<NewRequestPage />} />
+        <Route path="requests/new/pickup-drop" element={<CreateRequestPage />} />
         <Route path="requests/:requestId" element={<DeliveryDetailPage />} />
         <Route path="notifications" element={<NotificationsPage />} />
         <Route path="*" element={<Navigate to="/customer/dashboard" replace />} />
@@ -877,6 +885,8 @@ function App() {
         <Route index element={<Navigate to="/admin/applications" replace />} />
         <Route path="applications" element={<AdminApplicationsPage />} />
         <Route path="applications/:partnerId" element={<AdminApplicationDetailPage />} />
+        <Route path="services" element={<AdminServicesPage />} />
+        <Route path="reports" element={<AdminReportsPage />} />
         <Route path="*" element={<Navigate to="/admin/applications" replace />} />
       </Route>
       <Route path="*" element={<NotFoundPage />} />

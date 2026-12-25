@@ -108,6 +108,30 @@ function AdminLayout({ admin }: AdminLayoutProps) {
             >
               Partner applications
             </NavLink>
+            <NavLink
+              to="/admin/services"
+              className={({ isActive }) =>
+                `shrink-0 rounded-xl px-3.5 py-2 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                  isActive
+                    ? 'bg-indigo-50 text-indigo-800'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                }`
+              }
+            >
+              Partner services
+            </NavLink>
+            <NavLink
+              to="/admin/reports"
+              className={({ isActive }) =>
+                `shrink-0 rounded-xl px-3.5 py-2 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                  isActive
+                    ? 'bg-indigo-50 text-indigo-800'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                }`
+              }
+            >
+              Problem reports
+            </NavLink>
           </div>
         </nav>
       </header>

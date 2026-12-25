@@ -19,13 +19,15 @@ interface PartnerLayoutProps {
 
 const ACTIVE_NAV_ITEMS = [
   { to: '/partner/dashboard', label: 'Dashboard' },
-  { to: '/partner/offers', label: 'Offers' },
-  { to: '/partner/deliveries', label: 'My deliveries' },
+  { to: '/partner/offers', label: 'Requests' },
+  { to: '/partner/deliveries', label: 'My jobs' },
+  { to: '/partner/service', label: 'My service' },
   { to: '/partner/profile', label: 'Profile & KYC' },
 ] as const
 
 const ONBOARDING_NAV_ITEMS = [
   { to: '/partner/profile', label: 'Profile & KYC' },
+  { to: '/partner/service', label: 'My service' },
 ] as const
 
 function workspaceStatusLabel(user: AuthUser): string {

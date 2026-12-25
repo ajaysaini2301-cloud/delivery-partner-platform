@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from app.services.authorization import AccountContext
-from app.services.delivery_common import ACTIVE_JOB_STATUSES, DeliveryError, clean_text, iso, notify
+from app.services.delivery_common import ENGAGED_STATUSES, DeliveryError, clean_text, iso, notify
 from app.services.delivery_service import sweep
 from app.utils.db_connection import get_db_connection
 
@@ -11,14 +11,71 @@ MAX_MESSAGES_PER_PAGE = 100
 MAX_MESSAGES_PER_MINUTE = 20
 
 
-def _participant(conn, request_id: int, user_id: int, *, lock: bool = False):
+THREAD_READ_STATUSES = ("interested", "standby", "accepted", "withdrawn", "closed")
+
+
+def _parse_partner_param(value) -> int | None:
+    if value in (None, ""):
+        return None
+    if isinstance(value, bool):
+        raise DeliveryError("invalid_request", 400)
+    try:
+        return int(value)
+    except (TypeError, ValueError) as exc:
+        raise DeliveryError("invalid_request", 400) from exc
+
+
+def _thread(conn, request_id: int, user_id: int, partner_param, *, lock: bool = False) -> dict:
+    """Resolve the (request, partner) thread the user may access, or raise 404."""
     row = conn.execute(
-        "SELECT customer_id, partner_id, status FROM delivery_requests WHERE id = %s" + (" FOR UPDATE" if lock else ""),
+        "SELECT customer_id, partner_id, status, engagement_mode FROM delivery_requests WHERE id = %s"
+        + (" FOR UPDATE" if lock else ""),
         (request_id,),
     ).fetchone()
-    if row is None or user_id not in (row[0], row[1]):
+    if row is None:
         raise DeliveryError("request_not_found", 404)
-    return row
+    customer_id, partner_id, status, mode = row
+    thread = {"customer_id": customer_id, "connected_partner_id": partner_id, "status": status, "mode": mode}
+    if user_id == customer_id:
+        wanted = _parse_partner_param(partner_param)
+        if wanted is None or wanted == partner_id:
+            thread.update(role="customer", partner_id=partner_id)
+            return thread
+        known = conn.execute(
+            "SELECT 1 FROM delivery_offers WHERE request_id = %s AND partner_id = %s AND interested_at IS NOT NULL",
+            (request_id, wanted),
+        ).fetchone()
+        if known is None:
+            raise DeliveryError("request_not_found", 404)
+        thread.update(role="customer", partner_id=wanted)
+        return thread
+    if user_id == partner_id:
+        thread.update(role="partner", partner_id=user_id)
+        return thread
+    # Partners who accepted a request sent to several Partners have their own thread.
+    offer = conn.execute(
+        """SELECT status FROM delivery_offers
+           WHERE request_id = %s AND partner_id = %s AND interested_at IS NOT NULL""",
+        (request_id, user_id),
+    ).fetchone()
+    if offer is not None and offer[0] in THREAD_READ_STATUSES:
+        thread.update(role="partner", partner_id=user_id)
+        return thread
+    raise DeliveryError("request_not_found", 404)
+
+
+def _can_send(conn, request_id: int, thread: dict) -> bool:
+    if thread["partner_id"] is None:
+        return False
+    if thread["partner_id"] == thread["connected_partner_id"] and thread["status"] in ENGAGED_STATUSES:
+        return True
+    if thread["status"] in ("open", "reserved"):
+        offer = conn.execute(
+            "SELECT status FROM delivery_offers WHERE request_id = %s AND partner_id = %s",
+            (request_id, thread["partner_id"]),
+        ).fetchone()
+        return offer is not None and offer[0] in ("interested", "standby")
+    return False
 
 
 def _message(row, viewer_id: int) -> dict:
@@ -27,7 +84,7 @@ def _message(row, viewer_id: int) -> dict:
             "created_at": iso(created), "mine": sender_id == viewer_id}
 
 
-def list_messages(account: AccountContext, request_id: int, after_id) -> dict:
+def list_messages(account: AccountContext, request_id: int, after_id, partner_id=None) -> dict:
     try:
         after = int(after_id) if after_id not in (None, "") else 0
     except (TypeError, ValueError) as exc:
@@ -35,24 +92,31 @@ def list_messages(account: AccountContext, request_id: int, after_id) -> dict:
     if after < 0:
         raise DeliveryError("invalid_pagination", 400)
     with get_db_connection() as conn:
-        _participant(conn, request_id, account.user_id)
+        thread = _thread(conn, request_id, account.user_id, partner_id)
+        # Legacy rows (before threads existed) without a partner are shown to the Customer only.
+        legacy = thread["role"] == "customer" and thread["partner_id"] == thread["connected_partner_id"]
         rows = conn.execute(
             """SELECT m.id, m.sender_user_id, u.full_name, m.body, m.created_at
                FROM delivery_messages m JOIN users u ON u.id = m.sender_user_id
-               WHERE m.request_id = %s AND m.id > %s ORDER BY m.id LIMIT %s""",
-            (request_id, after, MAX_MESSAGES_PER_PAGE),
+               WHERE m.request_id = %s AND m.id > %s
+                 AND (m.partner_id = %s OR (%s AND m.partner_id IS NULL))
+               ORDER BY m.id LIMIT %s""",
+            (request_id, after, thread["partner_id"], legacy, MAX_MESSAGES_PER_PAGE),
         ).fetchall()
-    return {"messages": [_message(r, account.user_id) for r in rows]}
+        can_send = _can_send(conn, request_id, thread)
+    return {"messages": [_message(r, account.user_id) for r in rows], "partner_id": thread["partner_id"],
+            "can_send": can_send}
 
 
 def send_message(account: AccountContext, request_id: int, data: object) -> dict:
     body = clean_text(data.get("body") if isinstance(data, dict) else None,
                       max_len=1000, code="invalid_message")
+    partner_param = data.get("partner_id") if isinstance(data, dict) else None
     with get_db_connection() as conn:
         with conn.transaction():
             sweep(conn)
-            customer_id, partner_id, status = _participant(conn, request_id, account.user_id, lock=True)
-            if status not in ACTIVE_JOB_STATUSES:
+            thread = _thread(conn, request_id, account.user_id, partner_param, lock=True)
+            if not _can_send(conn, request_id, thread):
                 raise DeliveryError("chat_not_available", 409)
             recent = conn.execute(
                 """SELECT COUNT(*) FROM delivery_messages
@@ -62,11 +126,11 @@ def send_message(account: AccountContext, request_id: int, data: object) -> dict
             if recent >= MAX_MESSAGES_PER_MINUTE:
                 raise DeliveryError("rate_limited", 429)
             row = conn.execute(
-                """INSERT INTO delivery_messages (request_id, sender_user_id, body) VALUES (%s, %s, %s)
+                """INSERT INTO delivery_messages (request_id, sender_user_id, partner_id, body) VALUES (%s, %s, %s, %s)
                    RETURNING id, sender_user_id, created_at""",
-                (request_id, account.user_id, body),
+                (request_id, account.user_id, thread["partner_id"], body),
             ).fetchone()
-            other = partner_id if account.user_id == customer_id else customer_id
+            other = thread["partner_id"] if thread["role"] == "customer" else thread["customer_id"]
             notify(conn, other, request_id, "new_message", "New message",
                    f"Request #{request_id}: {body[:150]}")
     return _message((row[0], row[1], account.full_name, body, row[2]), account.user_id)

@@ -21,7 +21,7 @@ function CustomerRequestsPage() {
           className="inline-flex items-center gap-2 rounded-xl bg-[#F25C05] px-4 py-2.5 text-sm font-bold text-white shadow-[0_6px_16px_rgba(242,92,5,0.22)] transition hover:bg-[#DC5200] focus:outline-none focus:ring-4 focus:ring-[#F25C05]/20"
         >
           <CustomerIcon name="book" className="h-4 w-4" />
-          Book Delivery
+          New request
         </Link>
       </header>
 
@@ -30,7 +30,7 @@ function CustomerRequestsPage() {
           tone="customer"
           load={customerService.listRequests}
           basePath="/customer/requests"
-          emptyMessage="No requests here yet. Book a delivery to get an item delivered."
+          emptyMessage="No requests here yet. Create a request to find a partner for your work."
         />
       </section>
     </div>

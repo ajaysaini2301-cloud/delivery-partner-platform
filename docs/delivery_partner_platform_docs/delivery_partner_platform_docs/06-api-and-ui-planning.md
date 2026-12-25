@@ -131,6 +131,9 @@ Frontend routes (navigation guards only; backend authoritative):
 
 Exact validation rules, cookie options and error codes are documented in `backend/README.md`. Revocation/suspension and reopening approved/rejected decisions remain deferred.
 
+## Multi-service contracts (2026-12-25)
+New and changed endpoints (catalog, Partner service profiles, quote requests, interest/selection, agreements, quote execution, reviews, problem reports, Admin reports) are specified in `api_design.md`.
+
 ## Implemented delivery contracts (2026-12-23)
 All responses use `{"error": "<code>"}` for failures and `Cache-Control: private, no-store`. Participation is enforced server-side; non-participants receive `404 request_not_found`.
 

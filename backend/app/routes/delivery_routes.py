@@ -7,7 +7,13 @@ from functools import wraps
 
 from flask import Blueprint, g, jsonify, request
 
-from app.services import availability_service, delivery_service, message_service
+from app.services import (
+    availability_service,
+    delivery_service,
+    message_service,
+    review_service,
+    service_request_service,
+)
 from app.services.authorization import AuthError
 from app.services.delivery_common import DeliveryError
 from app.utils.route_guards import require_approved_partner, require_authenticated, require_customer
@@ -120,7 +126,49 @@ def cancel(request_id: int):
 @require_customer
 @_respond
 def release(request_id: int):
-    return delivery_service.release_partner(g.account, request_id)
+    return delivery_service.release_partner(g.account, request_id, _body())
+
+
+@customer_bp.get("/requests/<int:request_id>/matches")
+@require_customer
+@_respond
+def request_matches(request_id: int):
+    return delivery_service.get_matches(g.account, request_id, request.args.get("radius_km"))
+
+
+@customer_bp.post("/requests/<int:request_id>/send")
+@require_customer
+@_respond
+def send_to_partners(request_id: int):
+    return delivery_service.send_to_partners(g.account, request_id, _body())
+
+
+@customer_bp.post("/requests/<int:request_id>/select")
+@require_customer
+@_respond
+def select_partner(request_id: int):
+    return service_request_service.select_partner(g.account, request_id, _body())
+
+
+@customer_bp.post("/requests/<int:request_id>/confirm-completion")
+@require_customer
+@_respond
+def confirm_completion(request_id: int):
+    return service_request_service.confirm_completion(g.account, request_id)
+
+
+@customer_bp.post("/requests/<int:request_id>/report-issue")
+@require_customer
+@_respond
+def report_issue(request_id: int):
+    return service_request_service.report_issue(g.account, request_id, _body())
+
+
+@customer_bp.post("/requests/<int:request_id>/review")
+@require_customer
+@_respond
+def submit_review(request_id: int):
+    return review_service.submit_review(g.account, request_id, _body())
 
 
 # ---- Partner offers and job execution
@@ -133,11 +181,25 @@ def list_offers():
     )
 
 
+@partner_jobs_bp.get("/offers/<int:offer_id>")
+@require_approved_partner
+@_respond
+def get_offer(offer_id: int):
+    return service_request_service.get_partner_offer(g.account, offer_id)
+
+
+@partner_jobs_bp.post("/offers/<int:offer_id>/withdraw-interest")
+@require_approved_partner
+@_respond
+def withdraw_interest(offer_id: int):
+    return service_request_service.withdraw_interest(g.account, offer_id)
+
+
 @partner_jobs_bp.post("/offers/<int:offer_id>/accept")
 @require_approved_partner
 @_respond
 def accept_offer(offer_id: int):
-    return delivery_service.accept_offer(g.account, offer_id)
+    return delivery_service.accept_offer(g.account, offer_id, _body())
 
 
 @partner_jobs_bp.post("/offers/<int:offer_id>/decline")
@@ -160,7 +222,28 @@ def list_deliveries():
 @require_approved_partner
 @_respond
 def withdraw(request_id: int):
-    return delivery_service.withdraw_partner(g.account, request_id)
+    return delivery_service.withdraw_partner(g.account, request_id, _body())
+
+
+@partner_jobs_bp.post("/deliveries/<int:request_id>/start")
+@require_approved_partner
+@_respond
+def start_work(request_id: int):
+    return service_request_service.start_work(g.account, request_id)
+
+
+@partner_jobs_bp.post("/deliveries/<int:request_id>/progress")
+@require_approved_partner
+@_respond
+def post_progress(request_id: int):
+    return service_request_service.post_progress(g.account, request_id, _body())
+
+
+@partner_jobs_bp.post("/deliveries/<int:request_id>/submit-completion")
+@require_approved_partner
+@_respond
+def submit_completion(request_id: int):
+    return service_request_service.submit_completion(g.account, request_id, _body())
 
 
 @partner_jobs_bp.post("/deliveries/<int:request_id>/pickup")
@@ -210,7 +293,9 @@ def confirm_price(request_id: int):
 @require_authenticated
 @_respond
 def list_messages(request_id: int):
-    return message_service.list_messages(g.account, request_id, request.args.get("after_id"))
+    return message_service.list_messages(
+        g.account, request_id, request.args.get("after_id"), request.args.get("partner_id")
+    )
 
 
 @deliveries_bp.post("/<int:request_id>/messages")
@@ -218,6 +303,27 @@ def list_messages(request_id: int):
 @_respond
 def send_message(request_id: int):
     return message_service.send_message(g.account, request_id, _body()), 201
+
+
+@deliveries_bp.post("/<int:request_id>/agreement")
+@require_authenticated
+@_respond
+def propose_terms(request_id: int):
+    return service_request_service.propose_terms(g.account, request_id, _body())
+
+
+@deliveries_bp.post("/<int:request_id>/agreement/accept")
+@require_authenticated
+@_respond
+def accept_terms(request_id: int):
+    return service_request_service.accept_terms(g.account, request_id, _body())
+
+
+@deliveries_bp.post("/<int:request_id>/report")
+@require_authenticated
+@_respond
+def report_problem(request_id: int):
+    return review_service.report_problem(g.account, request_id, _body()), 201
 
 
 # ---- Notifications

@@ -28,7 +28,7 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { to: '/customer/dashboard', label: 'Dashboard', icon: 'home', match: (pathname) => pathname === '/customer/dashboard' },
-  { to: '/customer/requests/new', label: 'Book Delivery', icon: 'book', match: (pathname) => pathname === '/customer/requests/new' },
+  { to: '/customer/requests/new', label: 'New Request', icon: 'book', match: (pathname) => pathname.startsWith('/customer/requests/new') },
   {
     to: '/customer/requests',
     label: 'My Orders',

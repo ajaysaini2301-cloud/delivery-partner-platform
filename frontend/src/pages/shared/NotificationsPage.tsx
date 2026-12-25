@@ -7,10 +7,13 @@ import { SHARED_POLL_KEYS, useSharedPolling } from '../../context/SharedPolling'
 import { notificationService } from '../../services/deliveryService'
 import { deliveryErrorMessage, formatDateTime } from '../../utils/deliveryPresentation'
 
+const PARTNER_OFFER_EVENTS = ["new_offer", "partner_released", "reservation_expired"]
+
 function NotificationsPage() {
   const location = useLocation()
   const isCustomer = location.pathname.startsWith('/customer')
   const detailBase = isCustomer ? '/customer/requests' : '/partner/deliveries'
+  // Partners are not participants of these requests (yet or any more), so link to the offers list.
   const { data, error, loading, reload } = useSharedPolling(
     SHARED_POLL_KEYS.notifications,
     () => notificationService.list(),
@@ -136,7 +139,11 @@ function NotificationsPage() {
                 <p className="mt-1 text-sm leading-6 text-slate-700">{item.body}</p>
                 {item.request_id !== null && (
                   <Link
-                    to={`${detailBase}/${item.request_id}`}
+                    to={
+                      !isCustomer && PARTNER_OFFER_EVENTS.includes(item.event_type)
+                        ? '/partner/offers'
+                        : `${detailBase}/${item.request_id}`
+                    }
                     onClick={() => {
                       void notificationService
                         .markRead([item.id])
@@ -149,7 +156,11 @@ function NotificationsPage() {
                         : 'mt-2 inline-block text-sm font-semibold text-indigo-700 hover:underline'
                     }
                   >
-                    {isCustomer ? `View order #DP${item.request_id}` : `View delivery #${item.request_id}`}
+                    {isCustomer
+                      ? `View order #DP${item.request_id}`
+                      : PARTNER_OFFER_EVENTS.includes(item.event_type)
+                        ? 'View offers'
+                        : `View job #${item.request_id}`}
                     {isCustomer && <CustomerIcon name="chevron-right" className="h-3.5 w-3.5" />}
                   </Link>
                 )}

@@ -1,10 +1,12 @@
-import type { DeliveryStatus, Timing } from '../types/delivery'
+import type { DeliveryStatus, DeliverySummary, PartnerOffer, Timing } from '../types/delivery'
 
 export const STATUS_LABELS: Record<DeliveryStatus, string> = {
   open: 'Finding a partner',
   reserved: 'Partner accepted - agree on price',
   confirmed: 'Confirmed - awaiting pickup',
   picked_up: 'Out for delivery',
+  in_progress: 'Work in progress',
+  completion_submitted: 'Awaiting completion confirmation',
   completed: 'Completed',
   cancelled: 'Cancelled',
   expired: 'Expired',
@@ -16,6 +18,8 @@ export const STATUS_STYLES: Record<DeliveryStatus, string> = {
   reserved: 'bg-amber-100 text-amber-800',
   confirmed: 'bg-indigo-100 text-indigo-800',
   picked_up: 'bg-violet-100 text-violet-800',
+  in_progress: 'bg-violet-100 text-violet-800',
+  completion_submitted: 'bg-teal-100 text-teal-800',
   completed: 'bg-emerald-100 text-emerald-800',
   cancelled: 'bg-slate-200 text-slate-700',
   expired: 'bg-slate-200 text-slate-700',
@@ -41,12 +45,13 @@ export function googleMapsDirectionsUrl(latitude: number, longitude: number): st
 export function describeTiming(timing: Timing): string {
   if (timing.mode === 'now') return 'As soon as possible'
   if (timing.mode === 'within') return `Within ${timing.within_minutes} minutes`
+  if (timing.mode === 'flexible') return 'Flexible timing'
   return `Scheduled for ${formatDateTime(timing.scheduled_at)}`
 }
 
 export const EVENT_LABELS: Record<string, string> = {
   request_created: 'Request created',
-  offers_sent: 'More partners invited',
+  offers_sent: 'Request sent to partners',
   offer_accepted: 'Partner accepted the offer',
   offer_declined: 'Partner declined the offer',
   price_proposed: 'Price proposed',
@@ -59,6 +64,72 @@ export const EVENT_LABELS: Record<string, string> = {
   partner_released: 'Partner released by customer',
   reservation_expired: 'Reservation expired',
   request_expired: 'Request expired',
+  interest_sent: 'Partner accepted',
+  quote_updated: 'Partner updated the quote',
+  interest_withdrawn: 'Partner withdrew acceptance',
+  partner_selected: 'Customer confirmed the partner',
+  terms_proposed: 'Terms proposed',
+  agreement_confirmed: 'Agreement confirmed by both',
+  agreement_amended: 'Agreement amended',
+  work_started: 'Work started',
+  progress_update: 'Progress update',
+  completion_submitted: 'Partner marked the work complete',
+  completion_issue: 'Customer reported an issue',
+  review_submitted: 'Review submitted',
+}
+
+export const OFFER_STATUS_LABELS: Record<string, string> = {
+  pending: 'Waiting for reply',
+  interested: 'Accepted — confirm to continue',
+  standby: 'On standby',
+  accepted: 'Selected',
+  declined: 'Declined',
+  closed: 'Closed',
+  expired: 'Expired',
+  withdrawn: 'Withdrawn',
+}
+
+export const MATERIALS_LABELS: Record<string, string> = {
+  customer: 'Customer provides materials',
+  partner: 'Partner provides materials',
+  shared: 'Shared (see terms)',
+}
+
+/** Display title for any request: service title, or the delivery item description. */
+export function requestTitle(item: Pick<DeliverySummary, 'engagement_mode' | 'title' | 'product_description'>): string {
+  return item.engagement_mode === 'quote' ? item.title ?? 'Service request' : item.product_description
+}
+
+/** One-line location summary: area for service work, pickup → drop for deliveries. */
+export function requestLocationLine(
+  item: Pick<DeliverySummary, 'engagement_mode' | 'service_label' | 'work_locality' | 'pickup_address' | 'drop_address'>,
+): string {
+  return item.engagement_mode === 'quote'
+    ? `${item.service_label} · ${item.work_locality ?? ''}`
+    : `${item.pickup_address} → ${item.drop_address}`
+}
+
+export const SERVICE_STATUS_LABELS: Record<string, { label: string; className: string }> = {
+  pending: { label: 'Waiting for admin approval', className: 'bg-amber-100 text-amber-800' },
+  approved: { label: 'Approved', className: 'bg-emerald-100 text-emerald-800' },
+  rejected: { label: 'Not approved', className: 'bg-rose-100 text-rose-800' },
+  suspended: { label: 'Suspended', className: 'bg-slate-200 text-slate-700' },
+}
+
+export const PRICE_UNIT_LABELS: Record<string, string> = {
+  per_job: 'per job',
+  per_hour: 'per hour',
+  per_visit: 'per visit',
+  per_day: 'per day',
+  per_km: 'per km',
+}
+
+export function describePrice(amount: string | null, unit: string | null): string {
+  return amount && unit ? `From Rs ${amount} ${PRICE_UNIT_LABELS[unit] ?? unit}` : 'Price on request'
+}
+
+export function offerTitle(offer: PartnerOffer): string {
+  return offer.engagement_mode === 'quote' ? offer.title ?? 'Service request' : offer.product_description
 }
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -94,8 +165,56 @@ const ERROR_MESSAGES: Record<string, string> = {
   chat_not_available: 'Chat is only available while the delivery is active.',
   invalid_message: 'Write a message of up to 1000 characters.',
   rate_limited: 'You are sending messages too quickly. Wait a moment.',
-  invalid_reason: 'Enter a short reason (3-500 characters).',
+  invalid_reason: 'Enter a reason with enough detail (problem reports need at least 10 characters).',
   invalid_radius: 'Choose a radius between 0.5 and 50 km.',
+  invalid_service_mode: 'Choose on-site work or pickup & drop.',
+  invalid_service_name: 'Give your service a name of 3-80 characters.',
+  invalid_send_mode: 'Choose how to send the request.',
+  send_mode_locked: 'This request was already sent in a different way. Keep using the same option.',
+  live_offer_exists: 'Wait for the chosen partner to reply (or the request to them to expire) before choosing another.',
+  too_many_partners: 'You can send this request to at most 5 partners at a time.',
+  broadcast_not_available: 'Broadcasting is only available for pickup & drop requests.',
+  amount_not_supported: "For pickup & drop, accept the customer's price; you can negotiate after connecting.",
+  invalid_review_action: 'Choose approve, reject or suspend.',
+  invalid_review_transition: 'That review action is not possible in the current status.',
+  self_review_forbidden: 'You cannot review your own service.',
+  invalid_title: 'Give the request a title of 3-120 characters.',
+  invalid_details: 'Describe the work in 10-3000 characters.',
+  invalid_locality: 'Enter the area or locality (2-120 characters).',
+  invalid_skills: 'Choose skills from the list for this service.',
+  invalid_experience: 'Experience must be between 0 and 60 years.',
+  invalid_description: 'Describe the service in 20-1000 characters.',
+  invalid_working_hours: 'Keep working hours under 200 characters.',
+  invalid_capacity: 'Choose between 1 and 10 concurrent jobs.',
+  invalid_capabilities: 'Check the vehicle type and maximum load.',
+  invalid_service_data: 'Some service details are invalid.',
+  partner_profile_required: 'Complete your partner profile before creating your service.',
+  service_not_found: 'This service could not be found.',
+  service_not_active: 'Your service must be approved by an admin, match this request type and accept new work.',
+  partner_at_capacity: 'This partner cannot take more jobs right now.',
+  quote_mode_only: 'This action is only for service requests.',
+  quote_requires_interest: 'Send your interest and quote for this request instead.',
+  use_agreement: 'Use the agreement section for this request.',
+  agreement_not_editable: 'The agreement can no longer be changed.',
+  no_pending_agreement: 'There is no proposal waiting for your answer.',
+  agreement_version_mismatch: 'The terms changed. Review the latest version before accepting.',
+  invalid_scope: 'Describe the scope of work in 10-3000 characters.',
+  invalid_start_at: 'Choose a valid start date and time.',
+  invalid_completion_date: 'Choose a completion date on or after the start date, within two years.',
+  invalid_materials: 'Choose who provides the materials.',
+  invalid_terms: 'Keep extra terms under 2000 characters.',
+  invalid_note: 'Write a note of 3-1000 characters.',
+  reason_required: 'Please give a reason. It is recorded for both parties.',
+  review_not_allowed: 'Reviews are available after the work is completed.',
+  review_exists: 'You already reviewed this request.',
+  invalid_rating: 'Choose a rating from 1 to 5 stars.',
+  invalid_comment: 'Keep the comment under 1000 characters.',
+  report_not_allowed: 'Problems can be reported once a partner is connected.',
+  too_many_reports: 'You already have open reports for this request. An admin will review them.',
+  report_not_found: 'This report could not be found.',
+  report_already_reviewed: 'This report was already reviewed.',
+  invalid_status_filter: 'Choose a valid status filter.',
+  invalid_request: 'The request is invalid. Refresh and try again.',
 }
 
 export function deliveryErrorMessage(code: string): string {

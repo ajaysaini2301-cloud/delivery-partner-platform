@@ -7,7 +7,12 @@ import math
 import os
 from decimal import Decimal, InvalidOperation
 
+# Instant (delivery) jobs that make a Partner busy; at most one per Partner.
 ACTIVE_JOB_STATUSES = ("reserved", "confirmed", "picked_up")
+# Quote engagements count against the Partner's service-profile capacity.
+QUOTE_ACTIVE_STATUSES = ("reserved", "confirmed", "in_progress", "completion_submitted")
+# Any status in which a request has a connected Partner.
+ENGAGED_STATUSES = ("reserved", "confirmed", "picked_up", "in_progress", "completion_submitted")
 MIN_PRICE = Decimal("10.00")
 MAX_PRICE = Decimal("50000.00")
 
@@ -34,6 +39,18 @@ def negotiation_max_rounds() -> int:
 
 def location_fresh_minutes() -> int:
     return _int_env("LOCATION_FRESH_MINUTES", 10)
+
+
+def quote_request_days() -> int:
+    return _int_env("QUOTE_REQUEST_DAYS", 7)
+
+
+def quote_agreement_hours() -> int:
+    return _int_env("QUOTE_AGREEMENT_HOURS", 72)
+
+
+MAX_LIVE_RESPONSES = 10
+LIVE_RESPONSE_STATUSES = ("pending", "interested", "standby", "accepted")
 
 
 class DeliveryError(Exception):
@@ -68,7 +85,7 @@ def parse_coordinate(value, kind: str, *, required: bool = True):
     return number
 
 
-def parse_price(value, code: str = "invalid_price") -> Decimal:
+def parse_price(value, code: str = "invalid_price", *, minimum=MIN_PRICE, maximum=MAX_PRICE) -> Decimal:
     if isinstance(value, bool) or not isinstance(value, (int, float, str)):
         raise DeliveryError(code, 400)
     try:
@@ -77,7 +94,7 @@ def parse_price(value, code: str = "invalid_price") -> Decimal:
         raise DeliveryError(code, 400) from exc
     if not amount.is_finite() or amount != amount.quantize(Decimal("0.01")):
         raise DeliveryError(code, 400)
-    if amount < MIN_PRICE or amount > MAX_PRICE:
+    if amount < Decimal(minimum) or amount > Decimal(maximum):
         raise DeliveryError(code, 400)
     return amount.quantize(Decimal("0.01"))
 

@@ -8,9 +8,8 @@ import DeliveryMap from '../../components/maps/DeliveryMap'
 import LocationPickerField from '../../components/maps/LocationPickerField'
 import type { LocationPickerSelection } from '../../components/maps/LocationPickerField'
 import { customerService } from '../../services/deliveryService'
-import type { AssignmentMode, CreateRequestInput, NearbyPartner, PricingMode, TimingMode } from '../../types/delivery'
+import type { CreateRequestInput, PricingMode, TimingMode } from '../../types/delivery'
 import { deliveryErrorMessage } from '../../utils/deliveryPresentation'
-import { parseRadiusKm } from '../../utils/deliveryValidation'
 import { googleMapsConfigured, googleMapsErrorMessage, reverseGeocode } from '../../utils/googleMaps'
 import type { Coordinates } from '../../utils/googleMaps'
 
@@ -77,13 +76,8 @@ function CreateRequestPage() {
   const [scheduledAt, setScheduledAt] = useState('')
   const [pricingMode, setPricingMode] = useState<PricingMode>('fixed')
   const [price, setPrice] = useState('')
-  const [assignmentMode, setAssignmentMode] = useState<AssignmentMode>('open')
-  const [radius, setRadius] = useState('10')
-  const [nearby, setNearby] = useState<NearbyPartner[] | null>(null)
-  const [selected, setSelected] = useState<number[]>([])
   const [errors, setErrors] = useState<Errors>({})
   const [formError, setFormError] = useState('')
-  const [searching, setSearching] = useState(false)
   const [submitting, setSubmitting] = useState(false)
 
   function clearErrors(...keys: string[]) {
@@ -100,7 +94,6 @@ function CreateRequestPage() {
     setPickupLatitude(selection.latitude.toFixed(6))
     setPickupLongitude(selection.longitude.toFixed(6))
     setPickupAddress(selection.address ?? '')
-    setNearby(null)
     setLocationNotice(null)
     setFormError('')
     clearErrors('pickupAddress', 'pickupLocation')
@@ -133,7 +126,6 @@ function CreateRequestPage() {
   function handlePickupLatitudeChange(value: string) {
     pickupGeocodeSequence.current += 1
     setPickupLatitude(value)
-    setNearby(null)
     setLocationNotice(null)
     clearErrors('pickupLocation')
   }
@@ -141,7 +133,6 @@ function CreateRequestPage() {
   function handlePickupLongitudeChange(value: string) {
     pickupGeocodeSequence.current += 1
     setPickupLongitude(value)
-    setNearby(null)
     setLocationNotice(null)
     clearErrors('pickupLocation')
   }
@@ -164,7 +155,6 @@ function CreateRequestPage() {
     const sequence = ++pickupGeocodeSequence.current
     setPickupLatitude(coords.latitude.toFixed(6))
     setPickupLongitude(coords.longitude.toFixed(6))
-    setNearby(null)
     setFormError('')
     clearErrors('pickupLocation')
     setLocationNotice({ tone: 'info', message: 'Updating pickup address…' })
@@ -223,38 +213,6 @@ function CreateRequestPage() {
     }
   }
 
-  async function findPartners() {
-    const nextErrors: Errors = {}
-    if (!validNumber(pickupLatitude, -90, 90) || !validNumber(pickupLongitude, -180, 180)) {
-      nextErrors.pickupLocation = 'Enter valid pickup coordinates or choose a pickup point on the map first.'
-    }
-    const radiusCheck = parseRadiusKm(radius)
-    if (radiusCheck.value === null) {
-      nextErrors.radius = radiusCheck.error ?? 'Enter a radius between 0.5 and 50 km.'
-    }
-    if (Object.keys(nextErrors).length > 0) {
-      setErrors((current) => ({ ...current, ...nextErrors }))
-      return
-    }
-    if (radiusCheck.value === null) return
-    clearErrors('radius')
-    setSearching(true)
-    setFormError('')
-    try {
-      const result = await customerService.nearbyPartners(
-        Number(pickupLatitude),
-        Number(pickupLongitude),
-        radiusCheck.value,
-      )
-      setNearby(result.partners)
-      setSelected((current) => current.filter((id) => result.partners.some((partner) => partner.partner_id === id)))
-    } catch (failure) {
-      setFormError(deliveryErrorMessage(getApiError(failure).message))
-    } finally {
-      setSearching(false)
-    }
-  }
-
   function validate(): Errors {
     const next: Errors = {}
     if (description.trim().length < 3) next.description = 'Describe the item (at least 3 characters).'
@@ -277,13 +235,6 @@ function CreateRequestPage() {
         next.timing = 'Schedule between 30 minutes and 14 days from now.'
       }
     }
-    if (assignmentMode === 'selected' && (selected.length < 1 || selected.length > 5)) {
-      next.partners = 'Select between 1 and 5 partners (use "Find nearby partners").'
-    }
-    const radiusCheck = parseRadiusKm(radius)
-    if (radiusCheck.value === null) {
-      next.radius = radiusCheck.error ?? 'Enter a radius between 0.5 and 50 km.'
-    }
     return next
   }
 
@@ -294,8 +245,6 @@ function CreateRequestPage() {
     setErrors(found)
     setFormError('')
     if (Object.keys(found).length > 0) return
-    const radiusValue = parseRadiusKm(radius).value
-    if (radiusValue === null) return
     const input: CreateRequestInput = {
       product_description: description.trim(),
       product_notes: notes.trim() || undefined,
@@ -308,12 +257,9 @@ function CreateRequestPage() {
       timing_mode: timingMode,
       pricing_mode: pricingMode,
       price: price.trim(),
-      assignment_mode: assignmentMode,
-      radius_km: radiusValue,
     }
     if (timingMode === 'within') input.within_minutes = Number(withinMinutes)
     if (timingMode === 'scheduled') input.scheduled_at = new Date(scheduledAt).toISOString()
-    if (assignmentMode === 'selected') input.partner_ids = selected
     setSubmitting(true)
     try {
       const created = await customerService.createRequest(input)
@@ -343,9 +289,9 @@ function CreateRequestPage() {
   return (
     <form onSubmit={(event) => void submit(event)} noValidate className="mx-auto max-w-4xl space-y-5">
       <header>
-        <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#F25C05]">Book Delivery</p>
+        <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#F25C05]">New request · Pickup &amp; drop</p>
         <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-[28px]">
-          Book a delivery
+          Move an item from one place to another
         </h1>
         <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-600">
           Tell us what to move, where to pick it up and where it should go. You pay the product price
@@ -612,130 +558,10 @@ function CreateRequestPage() {
         </div>
       </fieldset>
 
-      <fieldset className={cardClass}>
-        <legend className="sr-only">Reach partners</legend>
-        <SectionHeading
-          step="3"
-          icon="user"
-          title="Reach partners"
-          subtitle="Open the request to nearby partners or invite selected partners."
-        />
-        <div className="mt-4 space-y-4">
-          <div className="grid gap-2 sm:grid-cols-2">
-            <label
-              className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3.5 text-sm font-semibold transition ${
-                assignmentMode === 'open'
-                  ? 'border-[#F25C05] bg-[#FFF7F1] text-[#9A3412]'
-                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-              }`}
-            >
-              <input
-                type="radio"
-                name="assignment"
-                checked={assignmentMode === 'open'}
-                onChange={() => setAssignmentMode('open')}
-                className="mt-0.5 accent-[#F25C05]"
-              />
-              <span>
-                Open to nearby partners
-                <span className="mt-0.5 block text-xs font-normal text-slate-500">
-                  Nearest online partners are notified.
-                </span>
-              </span>
-            </label>
-            <label
-              className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3.5 text-sm font-semibold transition ${
-                assignmentMode === 'selected'
-                  ? 'border-[#F25C05] bg-[#FFF7F1] text-[#9A3412]'
-                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-              }`}
-            >
-              <input
-                type="radio"
-                name="assignment"
-                checked={assignmentMode === 'selected'}
-                onChange={() => setAssignmentMode('selected')}
-                className="mt-0.5 accent-[#F25C05]"
-              />
-              <span>
-                Choose specific partners
-                <span className="mt-0.5 block text-xs font-normal text-slate-500">
-                  Pick up to 5 partners from the nearby list.
-                </span>
-              </span>
-            </label>
-          </div>
-
-          <div className="flex flex-wrap items-end gap-3">
-            <div>
-              <label className={labelClass}>
-                Search radius (km)
-                <input
-                  value={radius}
-                  onChange={(e) => {
-                    setRadius(e.target.value)
-                    clearErrors('radius')
-                  }}
-                  inputMode="decimal"
-                  aria-invalid={Boolean(errors.radius)}
-                  className={`${inputClass} w-28`}
-                />
-              </label>
-              {fieldError('radius')}
-            </div>
-            {assignmentMode === 'selected' && (
-              <button
-                type="button"
-                disabled={searching}
-                onClick={() => void findPartners()}
-                className="rounded-xl border border-orange-200 bg-white px-4 py-2.5 text-sm font-bold text-[#C2410C] transition hover:bg-[#FFF7ED] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 disabled:opacity-60"
-              >
-                {searching ? 'Searching…' : 'Find nearby partners'}
-              </button>
-            )}
-          </div>
-
-          {assignmentMode === 'open' && (
-            <p className="rounded-xl bg-[#FFF9F4] px-3.5 py-2.5 text-xs leading-5 text-slate-600">
-              The nearest online partners (up to 10) within the radius are notified. You can invite more later.
-            </p>
-          )}
-
-          {assignmentMode === 'selected' && nearby && nearby.length === 0 && (
-            <p className="text-sm text-slate-500">No partners are online within this radius right now.</p>
-          )}
-
-          {assignmentMode === 'selected' && nearby && nearby.length > 0 && (
-            <ul className="max-h-56 space-y-1.5 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/50 p-2">
-              {nearby.map((partner) => (
-                <li key={partner.partner_id}>
-                  <label className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-slate-700 hover:bg-white">
-                    <input
-                      type="checkbox"
-                      checked={selected.includes(partner.partner_id)}
-                      onChange={(e) =>
-                        setSelected((cur) =>
-                          e.target.checked
-                            ? [...cur, partner.partner_id].slice(0, 5)
-                            : cur.filter((id) => id !== partner.partner_id),
-                        )
-                      }
-                      className="accent-[#F25C05]"
-                    />
-                    <span className="font-semibold text-slate-900">{partner.display_name}</span>
-                    <span className="text-xs text-slate-500">· {partner.distance_km} km away</span>
-                  </label>
-                </li>
-              ))}
-            </ul>
-          )}
-          {fieldError('partners')}
-        </div>
-      </fieldset>
-
       <div className="flex flex-col-reverse items-stretch gap-3 rounded-2xl border border-orange-100 bg-[#FFF8F1] p-4 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-xs leading-5 text-slate-600">
-          By creating a request, nearby approved partners can accept or negotiate the delivery charge.
+          After you create the request you will see partners whose approved pickup &amp; drop service matches it, and choose
+          who to send it to.
         </p>
         <button
           type="submit"

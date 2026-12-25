@@ -1,6 +1,8 @@
 # 01 — Product Overview
 
 ## Product vision
+> Direction updated 2026-12-25: the platform now connects Customers with Partners for any service that Partners create themselves (one service per Partner account, approved by an Admin; e.g. electrician, plumbing, AC repair, parcel delivery). See `customer_partner_connection_vision.md`. The delivery-specific principles below still apply to the Delivery category; purchase-on-behalf (errands) remains out of scope until its money flow is decided.
+
 A platform that connects Customers who need a product picked up and delivered with nearby Delivery Partners who can accept and complete the delivery.
 
 ## MVP users

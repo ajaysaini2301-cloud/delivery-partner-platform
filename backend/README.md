@@ -172,6 +172,15 @@ The React app exposes a separate Admin console whose session check and routes ar
 
 `src/routes/AdminRoute.tsx` checks `GET /api/admin/auth/me` separately from the Customer/Partner session; unauthenticated visitors are redirected to `/admin/login`, inactive Admin accounts see an access-unavailable screen, and network failures show a retry state. `src/layouts/AdminLayout.tsx` handles Admin logout and session-expiry navigation. `src/services/adminService.ts` wraps the Admin auth, list/detail, private file and review APIs and decodes blob error bodies to retain stable API codes. Private photos/documents are loaded as blobs through authenticated requests only; object URLs are revoked when replaced, closed or unmounted, and no private file data or credentials are stored in browser storage. Route guards are navigation-only; every backend Admin endpoint enforces authorization and `no-store` responses.
 
+## Multi-service connection and Partner-created services (migrations 009–010)
+
+Apply `migrations/010_partner_created_services.sql` after 009 (test database first). It replaces the seeded catalogue with Partner-created services (one per Partner account, Admin approval via `/api/admin/services`), deletes the catalogue-based `partner_services` rows created by 009, and lets Customers create requests without a category and send them to one Partner, up to five, or (pickup-drop) broadcast. Restart running API processes after applying it.
+
+
+Apply `migrations/009_multi_service_connection.sql` to the `_test` database first, then to the development database. It adds the service catalog (`service_categories`, `service_skills`), per-category Partner service profiles (`partner_services`, `partner_service_skills`), generalizes `delivery_requests`/`delivery_offers` for quote-based services, adds message threads, versioned `service_agreements`, `service_reviews` and `problem_reports`, and gives every existing Partner a Delivery service profile. Restart running API processes after applying it: older code cannot insert requests once `category_id` is mandatory.
+
+Optional settings: `QUOTE_REQUEST_DAYS` (default 7) and `QUOTE_AGREEMENT_HOURS` (default 72). Contracts, validation rules and error codes are in `docs/.../api_design.md`; business rules in `connection_and_agreement_lifecycle.md`.
+
 ## Tests
 
 Run tests from this directory with `python -m pytest` (or `.\.venv\Scripts\python.exe -m pytest -q`). Provider-readiness tests clear development-mode and provider environment variables explicitly, so they do not depend on local `.env` flags. Upload tests override `PRIVATE_UPLOAD_ROOT` with temporary directories.

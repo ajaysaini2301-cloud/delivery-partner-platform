@@ -1,7 +1,13 @@
 import { Link } from 'react-router-dom'
 import { CustomerIcon } from '../customer/CustomerIcons'
 import type { DeliverySummary } from '../../types/delivery'
-import { describeTiming, formatDateTime, formatMoney } from '../../utils/deliveryPresentation'
+import {
+  describeTiming,
+  formatDateTime,
+  formatMoney,
+  requestLocationLine,
+  requestTitle,
+} from '../../utils/deliveryPresentation'
 import DeliveryStatusBadge from './DeliveryStatusBadge'
 
 type ListTone = 'customer' | 'partner'
@@ -52,14 +58,14 @@ function DeliveryList({ items, basePath, emptyMessage, tone = 'partner' }: Deliv
                     <span className="block text-sm font-extrabold text-slate-900">
                       #DP{item.id}
                       <span className="ml-1.5 font-medium text-slate-700">
-                        · {item.product_description}
+                        · {requestTitle(item)}
                       </span>
                     </span>
                   </span>
                   <DeliveryStatusBadge status={item.status} />
                 </span>
                 <span className="mt-1 block truncate text-sm text-slate-600">
-                  {item.pickup_address} → {item.drop_address}
+                  {requestLocationLine(item)}
                 </span>
                 <span className="mt-1.5 block text-xs text-slate-500">
                   {formatMoney(item.agreed_price ?? item.current_price)} ·{' '}
@@ -87,15 +93,14 @@ function DeliveryList({ items, basePath, emptyMessage, tone = 'partner' }: Deliv
           >
             <div className="flex flex-wrap items-start justify-between gap-2">
               <p className="font-semibold text-slate-900">
-                #{item.id} · {item.product_description}
+                #{item.id} · {requestTitle(item)}
               </p>
               <DeliveryStatusBadge status={item.status} />
             </div>
-            <p className="mt-1 text-sm text-slate-600">
-              {item.pickup_address} → {item.drop_address}
-            </p>
+            <p className="mt-1 text-sm text-slate-600">{requestLocationLine(item)}</p>
             <p className="mt-2 text-xs text-slate-500">
-              {formatMoney(item.agreed_price ?? item.current_price)} · {item.pricing_mode} ·{' '}
+              {formatMoney(item.agreed_price ?? item.current_price)} ·{' '}
+              {item.engagement_mode === 'quote' ? item.service_label : item.pricing_mode} ·{' '}
               {describeTiming(item.timing)} · {formatDateTime(item.created_at)}
             </p>
           </Link>

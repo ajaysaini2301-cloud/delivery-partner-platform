@@ -1,11 +1,17 @@
-import { useEffect, useState } from 'react'
-import type { FormEvent, ReactNode } from 'react'
+import { useState } from 'react'
+import type { FormEvent } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { getApiError } from '../../api'
 import { CustomerIcon } from '../../components/customer/CustomerIcons'
 import ConfirmDialog from '../../components/common/ConfirmDialog'
 import ChatPanel from '../../components/delivery/ChatPanel'
+import { Card, Countdown, Field, TONES, UpdatedIndicator } from '../../components/delivery/detailUi'
+import type { DetailTone } from '../../components/delivery/detailUi'
 import DeliveryStatusBadge from '../../components/delivery/DeliveryStatusBadge'
+import QuoteRequestDetail from '../../components/delivery/QuoteRequestDetail'
+import { ReportProblemPanel, ReviewPanel } from '../../components/delivery/RequestFeedback'
+import ResponsesPanel from '../../components/delivery/ResponsesPanel'
+import SendToPartners from '../../components/delivery/SendToPartners'
 import DeliveryMap from '../../components/maps/DeliveryMap'
 import { ErrorCard, LoadingCard } from '../../components/partner/Feedback'
 import { usePolling } from '../../hooks/usePolling'
@@ -14,7 +20,7 @@ import {
   deliveryService,
   partnerJobService,
 } from '../../services/deliveryService'
-import type { DeliveryDetail, NearbyPartner } from '../../types/delivery'
+import type { DeliveryDetail } from '../../types/delivery'
 import {
   EVENT_LABELS,
   TERMINAL_STATUSES,
@@ -24,186 +30,6 @@ import {
   formatMoney,
   googleMapsDirectionsUrl,
 } from '../../utils/deliveryPresentation'
-import {
-  MAX_RADIUS_KM,
-  MIN_RADIUS_KM,
-  parseRadiusKm,
-} from '../../utils/deliveryValidation'
-
-type DetailTone = 'customer' | 'partner'
-
-const TONES: Record<
-  DetailTone,
-  {
-    primary: string
-    secondary: string
-    danger: string
-    input: string
-    card: string
-    link: string
-    eyebrow: string
-    iconChip: string
-    softPanel: string
-    notice: string
-    checkbox: string
-    heading: string
-  }
-> = {
-  customer: {
-    primary:
-      'rounded-xl bg-[#F25C05] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#DC5200] focus:outline-none focus:ring-4 focus:ring-[#F25C05]/20 disabled:cursor-not-allowed disabled:opacity-60',
-    secondary:
-      'rounded-xl border border-orange-200 bg-white px-4 py-2.5 text-sm font-bold text-[#9A3412] transition hover:bg-[#FFF7ED] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 disabled:cursor-not-allowed disabled:opacity-60',
-    danger:
-      'rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-bold text-rose-700 transition hover:bg-rose-50 focus:outline-none focus:ring-2 focus:ring-rose-400 disabled:cursor-not-allowed disabled:opacity-60',
-    input:
-      'rounded-xl border border-orange-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#F25C05] focus:ring-4 focus:ring-[#F25C05]/15',
-    card: 'rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_10px_rgba(15,23,42,0.04)]',
-    link: 'text-sm font-bold text-[#C2410C] hover:underline',
-    eyebrow: 'text-xs font-bold uppercase tracking-[0.12em] text-[#F25C05]',
-    iconChip: 'bg-[#FFF1E4] text-[#F25C05]',
-    softPanel: 'border-orange-100 bg-[#FFF9F4]',
-    notice: 'rounded-xl border border-orange-100 bg-[#FFF8F1] px-4 py-3 text-sm text-[#9A3412]',
-    checkbox: 'accent-[#F25C05]',
-    heading: 'text-base font-extrabold text-slate-900',
-  },
-  partner: {
-    primary:
-      'rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-800 focus:outline-none focus:ring-4 focus:ring-indigo-200 disabled:cursor-not-allowed disabled:opacity-60',
-    secondary:
-      'rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-60',
-    danger:
-      'rounded-xl border border-rose-300 bg-white px-4 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-50 focus:outline-none focus:ring-2 focus:ring-rose-400 disabled:cursor-not-allowed disabled:opacity-60',
-    input:
-      'rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200',
-    card: 'rounded-2xl border border-slate-200 bg-white p-5 shadow-sm',
-    link: 'text-sm font-semibold text-indigo-700 hover:underline',
-    eyebrow: 'text-xs font-medium text-slate-500',
-    iconChip: 'bg-indigo-50 text-indigo-700',
-    softPanel: 'border-slate-200 bg-slate-50',
-    notice: 'rounded-xl bg-sky-50 px-4 py-3 text-sm text-sky-800',
-    checkbox: 'accent-indigo-700',
-    heading: 'font-semibold text-slate-900',
-  },
-}
-
-function Card({
-  title,
-  children,
-  tone = 'partner',
-}: {
-  title: string
-  children: ReactNode
-  tone?: DetailTone
-}) {
-  const ui = TONES[tone]
-  return (
-    <section className={ui.card}>
-      <h2 className={ui.heading}>{title}</h2>
-      <div className="mt-3">{children}</div>
-    </section>
-  )
-}
-
-function Field({ label, value }: { label: string; value: ReactNode }) {
-  return (
-    <div>
-      <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</dt>
-      <dd className="mt-0.5 text-sm text-slate-900">{value}</dd>
-    </div>
-  )
-}
-
-function countdownLabel(diffMs: number): string {
-  const totalSeconds = Math.max(0, Math.floor(diffMs / 1000))
-  const hours = Math.floor(totalSeconds / 3600)
-  const minutes = Math.floor((totalSeconds % 3600) / 60)
-  const seconds = totalSeconds % 60
-  if (hours > 0) return `${hours}h ${minutes}m`
-  if (minutes > 0) return `${minutes}m ${seconds}s`
-  return `${seconds}s`
-}
-
-function Countdown({
-  expiresAt,
-  prefix,
-  expiredLabel,
-}: {
-  expiresAt: string
-  prefix: string
-  expiredLabel: string
-}) {
-  const [now, setNow] = useState(() => Date.now())
-  const target = new Date(expiresAt).getTime()
-
-  useEffect(() => {
-    if (Number.isNaN(target) || target <= Date.now()) return undefined
-    const timer = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(timer)
-  }, [target])
-
-  if (Number.isNaN(target)) return <>{formatDateTime(expiresAt)}</>
-  const diff = target - now
-  if (diff <= 0) {
-    return (
-      <>
-        {expiredLabel} · {formatDateTime(expiresAt)}
-      </>
-    )
-  }
-  return (
-    <>
-      {prefix}
-      <span className="font-semibold tabular-nums">{countdownLabel(diff)}</span> ·{' '}
-      {formatDateTime(expiresAt)}
-    </>
-  )
-}
-
-function UpdatedIndicator({
-  lastUpdated,
-  refreshing,
-  onRefresh,
-}: {
-  lastUpdated: number | null
-  refreshing: boolean
-  onRefresh: () => void
-}) {
-  const [now, setNow] = useState(() => Date.now())
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 10000)
-    return () => window.clearInterval(timer)
-  }, [])
-
-  let label = 'Loading…'
-  if (refreshing) {
-    label = 'Refreshing…'
-  } else if (lastUpdated !== null) {
-    const seconds = Math.max(0, Math.round((now - lastUpdated) / 1000))
-    if (seconds < 10) label = 'Updated just now'
-    else if (seconds < 60) label = `Updated ${seconds}s ago`
-    else label = `Updated ${Math.floor(seconds / 60)}m ago`
-  }
-
-  return (
-    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-      <span role="status" className="tabular-nums">
-        {label}
-      </span>
-      <span aria-hidden="true">·</span>
-      <span>Auto-refreshes every few seconds</span>
-      <button
-        type="button"
-        disabled={refreshing}
-        onClick={onRefresh}
-        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400 disabled:cursor-not-allowed disabled:opacity-60"
-      >
-        {refreshing ? 'Refreshing…' : 'Refresh'}
-      </button>
-    </div>
-  )
-}
 
 interface ActionsProps {
   delivery: DeliveryDetail
@@ -388,168 +214,6 @@ function ExecutionActions({ delivery, run, busy, tone }: ActionsProps) {
   return null
 }
 
-function InvitePartners({ delivery, run, busy, tone }: ActionsProps) {
-  const [nearby, setNearby] = useState<NearbyPartner[] | null>(null)
-  const [selected, setSelected] = useState<number[]>([])
-  const [loadError, setLoadError] = useState('')
-  const [radius, setRadius] = useState('10')
-  const ui = TONES[tone]
-  const radiusCheck = parseRadiusKm(radius)
-  const canInvite = delivery.allowed_actions.includes('add_offers')
-  const offers = delivery.offers ?? []
-
-  async function loadNearby() {
-    if (radiusCheck.value === null) return
-    setLoadError('')
-    try {
-      if (delivery.pickup_latitude === undefined || delivery.pickup_longitude === undefined) return
-      const result = await customerService.nearbyPartners(
-        delivery.pickup_latitude,
-        delivery.pickup_longitude,
-        radiusCheck.value,
-      )
-      const alreadyOffered = new Set(offers.map((offer) => offer.partner_id))
-      setNearby(result.partners.filter((partner) => !alreadyOffered.has(partner.partner_id)))
-      setSelected([])
-    } catch (failure) {
-      setLoadError(deliveryErrorMessage(getApiError(failure).message))
-    }
-  }
-
-  function broadcast() {
-    const radiusValue = radiusCheck.value
-    if (radiusValue === null) return
-    void run(
-      () => customerService.broadcast(delivery.id, radiusValue),
-      'Request broadcast to nearby partners.',
-    )
-  }
-
-  if (!canInvite && offers.length === 0) return null
-
-  return (
-    <section aria-labelledby="find-partner-title">
-      <h3 id="find-partner-title" className="text-sm font-semibold text-slate-900">
-        Find more partners
-      </h3>
-
-      {offers.length > 0 && (
-        <div className="mt-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            Offers sent ({offers.length})
-          </p>
-          <ul className="mt-2 space-y-1.5 text-sm text-slate-700">
-            {offers.map((offer) => (
-              <li key={offer.id} className="flex flex-wrap items-center gap-1.5">
-                <span className="font-semibold text-slate-900">{offer.partner_name}</span>
-                {offer.distance_km !== null && (
-                  <span className="text-xs text-slate-500">· {offer.distance_km} km</span>
-                )}
-                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
-                  {offer.status}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {canInvite && (
-        <>
-          <p className="mt-3 text-sm text-slate-600">
-            Nobody has accepted yet. Invite specific online partners or broadcast to the nearest available
-            ones.
-          </p>
-          <div className="mt-3 flex flex-wrap items-start gap-2">
-            <div>
-              <label className="text-xs font-semibold text-slate-600">
-                Radius (km)
-                <input
-                  type="number"
-                  min={MIN_RADIUS_KM}
-                  max={MAX_RADIUS_KM}
-                  step={0.1}
-                  value={radius}
-                  onChange={(e) => setRadius(e.target.value)}
-                  aria-invalid={radiusCheck.value === null}
-                  className={`${ui.input} mt-1 block w-24`}
-                />
-              </label>
-              {radiusCheck.error && (
-                <p role="alert" className="mt-1 text-xs text-rose-700">
-                  {radiusCheck.error}
-                </p>
-              )}
-            </div>
-            <button
-              type="button"
-              className={ui.secondary}
-              disabled={busy || radiusCheck.value === null}
-              onClick={() => void loadNearby()}
-            >
-              Show nearby partners
-            </button>
-            <button
-              type="button"
-              className={ui.primary}
-              disabled={busy || radiusCheck.value === null}
-              onClick={broadcast}
-            >
-              Broadcast to nearest
-            </button>
-          </div>
-          {loadError && (
-            <p role="alert" className="mt-2 text-xs text-rose-700">
-              {loadError}
-            </p>
-          )}
-          {nearby && nearby.length === 0 && (
-            <p className="mt-3 text-sm text-slate-500">No other partners are online nearby.</p>
-          )}
-          {nearby && nearby.length > 0 && (
-            <div className="mt-3">
-              <ul className="space-y-1">
-                {nearby.map((partner) => (
-                  <li key={partner.partner_id}>
-                    <label className="flex items-center gap-2 text-sm text-slate-700">
-                      <input
-                        type="checkbox"
-                        checked={selected.includes(partner.partner_id)}
-                        className={ui.checkbox}
-                        onChange={(e) =>
-                          setSelected((cur) =>
-                            e.target.checked
-                              ? [...cur, partner.partner_id].slice(0, 5)
-                              : cur.filter((id) => id !== partner.partner_id),
-                          )
-                        }
-                      />
-                      {partner.display_name} · {partner.distance_km} km away
-                    </label>
-                  </li>
-                ))}
-              </ul>
-              <button
-                type="button"
-                className={`${ui.primary} mt-3`}
-                disabled={busy || selected.length === 0}
-                onClick={() =>
-                  void run(
-                    () => customerService.addOffers(delivery.id, selected),
-                    'Invites sent to selected partners.',
-                  )
-                }
-              >
-                Invite {selected.length} selected
-              </button>
-            </div>
-          )}
-        </>
-      )}
-    </section>
-  )
-}
-
 function validLocationPoint(
   latitude: number | null | undefined,
   longitude: number | null | undefined,
@@ -652,6 +316,7 @@ function DeliveryDetailPage() {
   const [cancelReason, setCancelReason] = useState('')
   const [confirmAction, setConfirmAction] = useState<'release' | 'withdraw' | 'cancel' | null>(null)
   const [confirmError, setConfirmError] = useState('')
+  const [chosenThread, setChosenThread] = useState<number | undefined>(undefined)
 
   async function run(action: () => Promise<unknown>, successText = 'Action completed.') {
     if (busy) return false
@@ -684,8 +349,15 @@ function DeliveryDetailPage() {
     )
   }
   if (!data) return null
+  if (data.engagement_mode === 'quote') {
+    return <QuoteRequestDetail data={data} reload={reload} lastUpdated={lastUpdated} refreshing={refreshing} />
+  }
 
   const deliveryId = data.id
+  const confirmActionName =
+    confirmAction === 'release' ? 'release_partner' : confirmAction === 'withdraw' ? 'withdraw' : 'cancel'
+  const reasonRequired =
+    confirmAction !== null && data.action_requirements?.[confirmActionName] === 'reason_required'
   const can = (name: string) => data.allowed_actions.includes(name)
   const isCustomer = data.viewer_role === 'customer'
   const tone: DetailTone = isCustomer ? 'customer' : 'partner'
@@ -694,12 +366,12 @@ function DeliveryDetailPage() {
   const chatActive = can('send_message')
   const showChat = Boolean(data.counterpart)
   const actionProps = { delivery: data, run, busy, tone }
-  const showInviteSection =
-    isCustomer &&
-    data.status === 'open' &&
-    (can('add_offers') || (data.offers?.length ?? 0) > 0)
   const showDestructive = can('release_partner') || can('withdraw') || can('cancel')
-  const showMoreOptions = showInviteSection || showDestructive
+  const showMoreOptions = showDestructive
+  // Before a Partner is connected, the Customer can message Partners who accepted (requests sent to several Partners).
+  const threadPartners = (data.offers ?? []).filter((o) => o.status === 'interested' || o.status === 'standby')
+  const preSelectionThread =
+    isCustomer && !data.counterpart ? chosenThread ?? threadPartners[0]?.partner_id : undefined
   const confirmCopy =
     confirmAction === 'release'
       ? {
@@ -725,7 +397,7 @@ function DeliveryDetailPage() {
     setActionError('')
     setSuccessMessage('')
     setConfirmError('')
-    if (action === 'cancel') setCancelReason('')
+    setCancelReason('')
     setConfirmAction(action)
   }
 
@@ -737,16 +409,20 @@ function DeliveryDetailPage() {
 
   async function performConfirmedAction() {
     if (busy || !confirmAction) return
+    if (reasonRequired && !cancelReason.trim()) {
+      setConfirmError(deliveryErrorMessage('reason_required'))
+      return
+    }
     const action = confirmAction
     setBusy(true)
     setConfirmError('')
     setSuccessMessage('')
     try {
-      if (action === 'release') await customerService.releasePartner(deliveryId)
-      else if (action === 'withdraw') await partnerJobService.withdraw(deliveryId)
+      if (action === 'release') await customerService.releasePartner(deliveryId, cancelReason.trim())
+      else if (action === 'withdraw') await partnerJobService.withdraw(deliveryId, cancelReason.trim())
       else await customerService.cancel(deliveryId, cancelReason.trim())
       reload()
-      if (action === 'cancel') setCancelReason('')
+      setCancelReason('')
       setConfirmAction(null)
       setSuccessMessage(
         action === 'release'
@@ -836,25 +512,29 @@ function DeliveryDetailPage() {
       )}
 
       {data.status === 'open' && (
-        <Card tone={tone} title={isCustomer ? 'Waiting for a partner' : 'Open request'}>
-          <p className="text-sm text-slate-600">
-            {isCustomer
-              ? 'Your request is open to nearby online partners. You can invite more partners or change scope from More options.'
-              : 'This request is still open.'}
-          </p>
-          <p className={`mt-3 ${ui.notice}`}>
-            <Countdown
-              expiresAt={data.expires_at}
-              prefix="Expires in "
-              expiredLabel="Expired"
-            />
-          </p>
-        </Card>
+        <p className={ui.notice}>
+          <Countdown expiresAt={data.expires_at} prefix="Request open for " expiredLabel="Expired" />
+        </p>
       )}
+
+      {isCustomer && (
+        <ResponsesPanel
+          delivery={data}
+          tone={tone}
+          busy={busy}
+          activeThread={preSelectionThread}
+          onSelect={(offer) =>
+            void run(() => customerService.selectPartner(deliveryId, offer.id), `${offer.partner_name} confirmed. Agree on the price next.`)
+          }
+          onMessage={(partnerId) => setChosenThread(partnerId)}
+        />
+      )}
+      {isCustomer && data.status === 'open' && <SendToPartners delivery={data} tone={tone} onSent={reload} />}
 
       <PriceActions {...actionProps} />
       <ExecutionActions {...actionProps} />
       <DeliveryLocationsCard delivery={data} tone={tone} />
+      <ReviewPanel delivery={data} tone={tone} run={run} busy={busy} />
 
       {showMoreOptions && (
         <details className={ui.card}>
@@ -862,13 +542,8 @@ function DeliveryDetailPage() {
             More options <span aria-hidden="true">▾</span>
           </summary>
           <div className="mt-4 space-y-5">
-            {showInviteSection && <InvitePartners {...actionProps} />}
             {showDestructive && (
-              <div
-                className={`flex flex-wrap gap-3 ${
-                  showInviteSection ? 'border-t border-slate-100 pt-4' : ''
-                }`}
-              >
+              <div className="flex flex-wrap gap-3">
                 {can('release_partner') && (
                   <button
                     type="button"
@@ -906,6 +581,19 @@ function DeliveryDetailPage() {
       )}
 
       {showChat && <ChatPanel requestId={data.id} canSend={chatActive} tone={tone} />}
+      {preSelectionThread !== undefined && (
+        <ChatPanel
+          key={preSelectionThread}
+          requestId={data.id}
+          partnerId={preSelectionThread}
+          canSend
+          tone={tone}
+          title="Messages with a partner who accepted"
+          hint="Clarify details before confirming a partner. Contact details are not shared."
+          closedLabel="Messaging is closed for this conversation."
+        />
+      )}
+      <ReportProblemPanel delivery={data} tone={tone} />
 
       {confirmCopy && (
         <ConfirmDialog
@@ -917,12 +605,12 @@ function DeliveryDetailPage() {
           error={confirmError}
           confirmClassName={confirmAction === 'cancel' ? ui.danger : ui.primary}
           reason={
-            confirmAction === 'cancel'
+            confirmAction === 'cancel' || reasonRequired
               ? {
-                  label: 'Reason (optional)',
+                  label: reasonRequired ? 'Reason (required, shared on the timeline)' : 'Reason (optional)',
                   value: cancelReason,
                   onChange: setCancelReason,
-                  placeholder: 'Tell us why this request is being cancelled.',
+                  placeholder: 'Explain briefly why.',
                   maxLength: 500,
                 }
               : undefined

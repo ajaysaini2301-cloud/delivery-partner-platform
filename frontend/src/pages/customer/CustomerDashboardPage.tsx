@@ -16,6 +16,8 @@ import {
   deliveryErrorMessage,
   formatMoney,
   googleMapsDirectionsUrl,
+  requestLocationLine,
+  requestTitle,
 } from '../../utils/deliveryPresentation'
 
 interface DashboardData {
@@ -83,7 +85,32 @@ function statusMeta(status: DeliveryStatus): { label: string; className: string 
       return { label: 'Confirmed', className: 'bg-orange-50 text-[#C2410C]' }
     case 'picked_up':
       return { label: 'On the Way', className: 'bg-violet-50 text-violet-700' }
+    case 'in_progress':
+      return { label: 'Work in Progress', className: 'bg-violet-50 text-violet-700' }
+    case 'completion_submitted':
+      return { label: 'Confirm Completion', className: 'bg-teal-50 text-teal-700' }
   }
+}
+
+function serviceSteps(item: { status: DeliveryStatus; created_at: string }): TimelineStep[] {
+  const placed: TimelineStep = { label: 'Request Sent', sub: formatOrderTime(item.created_at), state: 'done' }
+  const order: [DeliveryStatus, string, string][] = [
+    ['open', 'Compare Partners', 'Review interested partners'],
+    ['reserved', 'Agree on Terms', 'Price, dates and scope'],
+    ['confirmed', 'Work Scheduled', 'Partner will start soon'],
+    ['in_progress', 'Work in Progress', 'Partner is working'],
+    ['completion_submitted', 'Confirm Completion', 'Check the work'],
+  ]
+  const index = order.findIndex(([status]) => status === item.status)
+  if (index < 0) return [placed, { label: statusMeta(item.status).label, sub: 'Closed', state: 'done' }]
+  return [
+    placed,
+    ...order.slice(Math.max(0, index - 1), index + 2).map(([status, label, sub]): TimelineStep => ({
+      label,
+      sub,
+      state: status === item.status ? 'current' : order.findIndex(([s]) => s === status) < index ? 'done' : 'pending',
+    })),
+  ]
 }
 
 interface Point {
@@ -160,6 +187,7 @@ interface TimelineStep {
 }
 
 function buildSteps(detail: DeliveryDetail): TimelineStep[] {
+  if (detail.engagement_mode === 'quote') return serviceSteps(detail)
   const confirmedAt = formatOrderTime(detail.confirmed_at ?? detail.created_at)
   switch (detail.status) {
     case 'open':
@@ -203,6 +231,7 @@ function buildSteps(detail: DeliveryDetail): TimelineStep[] {
 }
 
 function fallbackSteps(summary: DeliverySummary): TimelineStep[] {
+  if (summary.engagement_mode === 'quote') return serviceSteps(summary)
   switch (summary.status) {
     case 'open':
       return [
@@ -314,7 +343,7 @@ function ActiveOrderCard({
           <div>
             <p className="text-xs font-bold text-slate-900 2xl:text-sm">Nothing on the road right now</p>
             <p className="mt-0.5 text-[10.5px] leading-4 text-slate-500 2xl:mt-1 2xl:text-xs 2xl:leading-5">
-              Book a delivery and track your partner live from here.
+              Create a request and track your partner from here.
             </p>
           </div>
         </div>
@@ -328,8 +357,9 @@ function ActiveOrderCard({
   const drop = validPoint(detail?.drop_latitude, detail?.drop_longitude)
   const partner = detail?.counterpart ?? null
   const pillLabel = status === 'open' ? 'Finding Partner' : status === 'reserved' ? 'Price Agreement' : 'In Progress'
-  const pickupAddress = detail?.pickup_address ?? summary.pickup_address
-  const dropAddress = detail?.drop_address ?? summary.drop_address
+  const isService = summary.engagement_mode === 'quote'
+  const pickupAddress = isService ? summary.service_label : detail?.pickup_address ?? summary.pickup_address
+  const dropAddress = isService ? summary.work_locality ?? '' : detail?.drop_address ?? summary.drop_address
 
   return (
     <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_2px_10px_rgba(15,23,42,0.04)] 2xl:p-6">
@@ -366,7 +396,7 @@ function ActiveOrderCard({
                 <CustomerIcon name="pin" className="h-4 w-4 2xl:h-5 2xl:w-5" />
               </span>
               <p className="text-xs font-bold text-slate-800 2xl:text-sm">
-                {detail ? 'Map coordinates unavailable' : 'Loading live route…'}
+                {isService ? summary.title : detail ? 'Map coordinates unavailable' : 'Loading live route…'}
               </p>
               <p className="flex max-w-[260px] flex-wrap items-center justify-center gap-x-1 text-[10.5px] leading-4 text-slate-500 2xl:text-xs 2xl:leading-5">
                 <span>{pickupAddress}</span>
@@ -391,12 +421,18 @@ function ActiveOrderCard({
                 {partner ? partner.name : 'Finding a partner'}
               </p>
               <p className="mt-0.5 text-[9.5px] leading-3.5 text-slate-500 2xl:text-xs 2xl:leading-4">
-                {partner ? 'Assigned delivery partner' : 'Nearby partners are being notified'}
+                {partner
+                  ? isService
+                    ? 'Connected partner'
+                    : 'Assigned delivery partner'
+                  : isService
+                    ? 'Qualified partners are being invited'
+                    : 'Nearby partners are being notified'}
               </p>
               {partner && (
                 <p className="mt-1 inline-flex items-center justify-center gap-1 text-[9.5px] font-semibold text-slate-600 2xl:text-xs">
-                  <CustomerIcon name="star" className="h-3 w-3 fill-amber-400 text-amber-400 2xl:h-3.5 2xl:w-3.5" />
-                  Approved partner
+                  <CustomerIcon name="check" className="h-3 w-3 text-emerald-600 2xl:h-3.5 2xl:w-3.5" />
+                  KYC verified partner
                 </p>
               )}
             </div>
@@ -496,11 +532,19 @@ function RecentOrders({ items }: { items: DeliverySummary[] }) {
                     </span>
                     <span
                       className="mt-0.5 flex min-w-0 items-center gap-1 text-[10px] text-slate-600 2xl:text-xs"
-                      title={`${item.pickup_address} to ${item.drop_address}`}
+                      title={requestLocationLine(item)}
                     >
-                      <span className="truncate">{item.pickup_address}</span>
-                      <CustomerIcon name="arrow-right" className="h-2.5 w-2.5 shrink-0 text-slate-400 2xl:h-3 2xl:w-3" />
-                      <span className="truncate">{item.drop_address}</span>
+                      {item.engagement_mode === 'quote' ? (
+                        <span className="truncate">
+                          {requestTitle(item)} · {item.work_locality}
+                        </span>
+                      ) : (
+                        <>
+                          <span className="truncate">{item.pickup_address}</span>
+                          <CustomerIcon name="arrow-right" className="h-2.5 w-2.5 shrink-0 text-slate-400 2xl:h-3 2xl:w-3" />
+                          <span className="truncate">{item.drop_address}</span>
+                        </>
+                      )}
                     </span>
                     <span className="mt-0.5 block text-[9.5px] text-slate-500 2xl:text-[11px]">
                       {formatMoney(item.agreed_price ?? item.current_price)} ·{' '}

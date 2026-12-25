@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useOutletContext, useParams } from 'react-router-dom'
 import { getApiError } from '../../api'
+import AdminApplicationStatusChip from '../../components/admin/AdminApplicationStatusChip'
 import AdminDocumentList from '../../components/admin/AdminDocumentList'
 import AdminPhotoPanel from '../../components/admin/AdminPhotoPanel'
 import AdminReviewPanel from '../../components/admin/AdminReviewPanel'
@@ -13,8 +14,6 @@ import type {
 } from '../../types/admin'
 import { adminErrorMessage } from '../../utils/adminPresentation'
 import {
-  APPROVAL_STATUS_LABELS,
-  APPROVAL_STATUS_STYLES,
   DOCUMENT_TYPE_LABELS,
   GENDER_LABELS,
   KYC_STATUS_LABELS,
@@ -154,13 +153,6 @@ function AdminApplicationDetailPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         {backLink}
-        <button
-          type="button"
-          onClick={() => setReloadKey((current) => current + 1)}
-          className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-        >
-          Refresh application
-        </button>
       </div>
 
       <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
@@ -177,12 +169,10 @@ function AdminApplicationDetailPage() {
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <KycStatusBadge status={kyc.status} />
-            <span
-              className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${APPROVAL_STATUS_STYLES[kyc.approval_status]}`}
-            >
-              {APPROVAL_STATUS_LABELS[kyc.approval_status]}
-            </span>
+            <AdminApplicationStatusChip
+              kycStatus={kyc.status}
+              approvalStatus={kyc.approval_status}
+            />
           </div>
         </div>
         <dl className="mt-5 grid gap-3 border-t border-slate-100 pt-5 text-sm sm:grid-cols-3">

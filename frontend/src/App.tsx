@@ -4,24 +4,28 @@ import { Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import AccountPanel from './AccountPanel'
 import { authApi, getApiError } from './api'
 import type { AuthUser, UserRole } from './api'
+import { ScooterLogo } from './components/customer/CustomerArt'
 import NotFoundPage from './pages/NotFoundPage'
 const AdminApplicationDetailPage = lazy(() => import('./pages/admin/AdminApplicationDetailPage'))
 const AdminApplicationsPage = lazy(() => import('./pages/admin/AdminApplicationsPage'))
 const AdminLoginPage = lazy(() => import('./pages/admin/AdminLoginPage'))
+const AdminReportsPage = lazy(() => import('./pages/admin/AdminReportsPage'))
+const AdminServicesPage = lazy(() => import('./pages/admin/AdminServicesPage'))
+const NewRequestPage = lazy(() => import('./pages/customer/NewRequestPage'))
 const CreateRequestPage = lazy(() => import('./pages/customer/CreateRequestPage'))
+const CustomerDashboardPage = lazy(() => import('./pages/customer/CustomerDashboardPage'))
 const CustomerRequestsPage = lazy(() => import('./pages/customer/CustomerRequestsPage'))
 const DeliveryDetailPage = lazy(() => import('./pages/shared/DeliveryDetailPage'))
 const NotificationsPage = lazy(() => import('./pages/shared/NotificationsPage'))
 const PartnerDashboardPage = lazy(() => import('./pages/partner/PartnerDashboardPage'))
 const PartnerDeliveriesPage = lazy(() => import('./pages/partner/PartnerDeliveriesPage'))
 const PartnerOffersPage = lazy(() => import('./pages/partner/PartnerOffersPage'))
-const EditPartnerProfilePage = lazy(() => import('./pages/partner/EditPartnerProfilePage'))
-const KycStatusPage = lazy(() => import('./pages/partner/KycStatusPage'))
-const PartnerKycPage = lazy(() => import('./pages/partner/PartnerKycPage'))
+const PartnerOpportunityPage = lazy(() => import('./pages/partner/PartnerOpportunityPage'))
 const PartnerProfilePage = lazy(() => import('./pages/partner/PartnerProfilePage'))
+const PartnerServicePage = lazy(() => import('./pages/partner/PartnerServicePage'))
 import AdminRoute from './routes/AdminRoute'
 import CustomerRoute from './routes/CustomerRoute'
-import PartnerRoute from './routes/PartnerRoute'
+import PartnerRoute, { PartnerEntryRedirect, RequireActivePartner } from './routes/PartnerRoute'
 
 type Channel = 'email' | 'mobile'
 type AuthMode = 'login' | 'register'
@@ -111,7 +115,7 @@ function messageFor(code: string): string {
     case 'invalid_verification_data':
       return 'Enter the six-digit code sent to your email address or mobile number.'
     case 'partner_approval_required':
-      return 'Partner role activation requires an approved KYC application. Complete partner onboarding and wait for admin approval.'
+      return 'Partner role activation requires an approved KYC application. Complete partner onboarding, wait for admin approval, then switch to the Delivery Partner role.'
     case 'otp_invalid':
       return 'That verification code is incorrect. Check the code and try again.'
     case 'otp_expired':
@@ -278,7 +282,7 @@ function App() {
       const destination = result.user.active_role === 'customer' || (
         !result.user.active_role && result.user.roles.includes('customer')
       )
-        ? '/customer/requests'
+        ? '/customer/dashboard'
         : result.user.active_role === 'partner'
           ? '/partner/dashboard'
           : result.user.roles.includes('partner')
@@ -406,10 +410,10 @@ function App() {
   }
 
   const inputClass = (field: keyof FormValues) =>
-    `mt-1.5 block w-full rounded-xl border bg-white px-3.5 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 ${fieldErrors[field] ? 'border-rose-400' : 'border-slate-200'}`
+    `mt-1.5 block w-full rounded-xl border bg-white px-3.5 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#F25C05] focus:ring-4 focus:ring-[#F25C05]/15 ${fieldErrors[field] ? 'border-rose-400' : 'border-slate-200'}`
 
   const loginInputClass = (field: keyof LoginValues) =>
-    `mt-1.5 block w-full rounded-xl border bg-white px-3.5 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 ${loginErrors[field] ? 'border-rose-400' : 'border-slate-200'}`
+    `mt-1.5 block w-full rounded-xl border bg-white px-3.5 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#F25C05] focus:ring-4 focus:ring-[#F25C05]/15 ${loginErrors[field] ? 'border-rose-400' : 'border-slate-200'}`
 
   const registrationChannel = form.contactChannel
   const registrationDestination = registrationChannel === 'email'
@@ -419,50 +423,103 @@ function App() {
   const loginCooldown = Math.max(0, Math.ceil((loginResendUntil - now) / 1000))
 
   const authHome = (
-    <main className="min-h-screen bg-slate-50 px-4 py-8 text-slate-900 sm:px-6 sm:py-12">
-      <div className="mx-auto max-w-5xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-200/60">
-        <div className="grid min-h-[680px] md:grid-cols-[0.85fr_1.15fr]">
-          <aside className="relative hidden flex-col justify-between overflow-hidden bg-indigo-950 p-10 text-white md:flex">
-            <div className="absolute -right-20 -top-20 h-72 w-72 rounded-full bg-indigo-700/50 blur-3xl" />
-            <div className="relative">
-              <div className="flex items-center gap-3">
-                <div className="grid h-10 w-10 place-items-center rounded-xl bg-white/15 text-lg font-bold">D</div>
-                <span className="font-semibold tracking-wide">Delivery Partner Platform</span>
-              </div>
-              <div className="mt-24 max-w-sm">
-                <p className="text-sm font-semibold uppercase tracking-[0.2em] text-indigo-200">Move together</p>
-                <h1 className="mt-4 text-4xl font-semibold leading-tight">A simpler way to get moving.</h1>
-                <p className="mt-5 leading-7 text-indigo-100/80">Create one account to order deliveries or join the partner network.</p>
-              </div>
-            </div>
-            <p className="relative text-sm text-indigo-200/70">Secure account setup with one-time email or mobile verification.</p>
-          </aside>
-
-          <section className="px-5 py-8 sm:px-10 sm:py-10 lg:px-14">
-            <div className="mx-auto max-w-lg">
-              <div className="mb-8 md:hidden">
-                <p className="text-sm font-semibold text-indigo-700">Delivery Partner Platform</p>
-              </div>
-              {checkingSession ? (
-                <div role="status" className="py-16 text-center">
-                  <span className="mx-auto block h-8 w-8 animate-spin rounded-full border-4 border-indigo-100 border-t-indigo-700" aria-hidden="true" />
-                  <p className="mt-4 text-sm text-slate-500">Checking your session…</p>
+    <main className="min-h-screen bg-[linear-gradient(180deg,#FFF9F4_0%,#F6F7FA_100%)] px-4 py-4 text-slate-900 sm:px-6 sm:py-4">
+      {checkingSession ? (
+        <div className="grid min-h-[75vh] place-items-center">
+          <div role="status" className="rounded-2xl border border-orange-100 bg-white px-10 py-8 text-center shadow-[0_24px_70px_rgba(242,92,5,0.10)]">
+            <span className="mx-auto block h-8 w-8 animate-spin rounded-full border-4 border-orange-100 border-t-[#F25C05]" aria-hidden="true" />
+            <p className="mt-4 text-sm text-slate-500">Checking your session…</p>
+          </div>
+        </div>
+      ) : currentUser ? (
+        <div className="mx-auto max-w-6xl overflow-hidden rounded-3xl border border-orange-100 bg-white shadow-[0_24px_70px_rgba(242,92,5,0.10)]">
+          <div className="grid md:grid-cols-[250px_minmax(0,1fr)] xl:grid-cols-[290px_minmax(0,1fr)]">
+            <aside
+              className="relative hidden flex-col justify-between overflow-hidden p-6 text-white md:flex xl:p-7"
+              style={{ background: 'linear-gradient(180deg, #F76B0C 0%, #F05800 58%, #E95200 100%)' }}
+            >
+              <div className="absolute -right-16 -top-16 h-56 w-56 rounded-full bg-amber-200/25 blur-3xl" />
+              <div className="absolute -bottom-20 -left-14 h-52 w-52 rounded-full bg-white/10 blur-3xl" />
+              <div className="relative">
+                <div className="flex items-center gap-2.5">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white/15 ring-1 ring-white/25">
+                    <ScooterLogo className="h-6 w-6 text-white" />
+                  </span>
+                  <span className="text-sm font-extrabold leading-[1.2] tracking-wide">
+                    Delivery Partner
+                    <br />
+                    Platform
+                  </span>
                 </div>
-              ) : currentUser ? (
-                <AccountPanel
-                  user={currentUser}
-                  onUserChange={setCurrentUser}
-                  onLoggedOut={handleLoggedOut}
-                />
-              ) : (
+                <div className="mt-10 max-w-[230px]">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-white/80">Move together</p>
+                  <h1 className="mt-2.5 text-[27px] font-extrabold leading-[1.12]">One account. Every delivery.</h1>
+                  <p className="mt-3 text-sm leading-6 text-white/85">
+                    Switch roles, open your workspace and manage every delivery from one place.
+                  </p>
+                </div>
+              </div>
+              <p className="relative text-xs leading-5 text-white/75">
+                Secure account setup with one-time email or mobile verification.
+              </p>
+            </aside>
+
+            <section className="px-5 py-4 sm:px-7 sm:py-5">
+              <div className="mb-4 flex items-center gap-2 md:hidden">
+                <span className="grid h-8 w-8 place-items-center rounded-xl bg-[#FFF1E4] text-[#F25C05]">
+                  <ScooterLogo className="h-5 w-5" />
+                </span>
+                <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#F25C05]">Delivery Partner Platform</p>
+              </div>
+              <AccountPanel
+                user={currentUser}
+                onUserChange={setCurrentUser}
+                onLoggedOut={handleLoggedOut}
+              />
+            </section>
+          </div>
+        </div>
+      ) : (
+        <div className="mx-auto max-w-5xl overflow-hidden rounded-3xl border border-orange-100 bg-white shadow-[0_24px_70px_rgba(242,92,5,0.10)]">
+          <div className="grid min-h-[640px] md:grid-cols-[0.85fr_1.15fr]">
+            <aside
+              className="relative hidden flex-col justify-between overflow-hidden p-10 text-white md:flex"
+              style={{ background: 'linear-gradient(180deg, #F76B0C 0%, #F05800 58%, #E95200 100%)' }}
+            >
+              <div className="absolute -right-20 -top-20 h-72 w-72 rounded-full bg-amber-200/25 blur-3xl" />
+              <div className="absolute -bottom-24 -left-16 h-64 w-64 rounded-full bg-white/10 blur-3xl" />
+              <div className="relative">
+                <div className="flex items-center gap-3">
+                  <span className="grid h-11 w-11 place-items-center rounded-2xl bg-white/15 ring-1 ring-white/25">
+                    <ScooterLogo className="h-7 w-7 text-white" />
+                  </span>
+                  <span className="font-extrabold tracking-wide">Delivery Partner Platform</span>
+                </div>
+                <div className="mt-24 max-w-sm">
+                  <p className="text-xs font-bold uppercase tracking-[0.2em] text-white/80">Move together</p>
+                  <h1 className="mt-4 text-4xl font-extrabold leading-tight">A simpler way to get moving.</h1>
+                  <p className="mt-5 leading-7 text-white/85">Create one account to order deliveries or join the partner network.</p>
+                </div>
+              </div>
+              <p className="relative text-sm text-white/75">Secure account setup with one-time email or mobile verification.</p>
+            </aside>
+
+            <section className="px-5 py-8 sm:px-10 sm:py-10 lg:px-14">
+              <div className="mx-auto max-w-lg">
+                <div className="mb-8 md:hidden">
+                  <p className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.14em] text-[#F25C05]">
+                    <ScooterLogo className="h-5 w-5 text-[#F25C05]" />
+                    Delivery Partner Platform
+                  </p>
+                </div>
                 <>
-                  <div className="mb-6 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1" role="tablist" aria-label="Account access">
+                  <div className="mb-6 grid grid-cols-2 gap-1 rounded-xl border border-orange-100 bg-[#FFF4EA] p-1" role="tablist" aria-label="Account access">
                     <button
                       type="button"
                       role="tab"
                       aria-selected={authMode === 'login'}
                       onClick={() => switchAuthMode('login')}
-                      className={`rounded-lg px-3 py-2 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-indigo-500 ${authMode === 'login' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+                      className={`rounded-lg px-3 py-2 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-[#F25C05]/40 ${authMode === 'login' ? 'bg-white text-[#C2410C] shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
                     >
                       Log in
                     </button>
@@ -471,7 +528,7 @@ function App() {
                       role="tab"
                       aria-selected={authMode === 'register'}
                       onClick={() => switchAuthMode('register')}
-                      className={`rounded-lg px-3 py-2 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-indigo-500 ${authMode === 'register' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+                      className={`rounded-lg px-3 py-2 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-[#F25C05]/40 ${authMode === 'register' ? 'bg-white text-[#C2410C] shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
                     >
                       Create account
                     </button>
@@ -481,8 +538,8 @@ function App() {
                     loginStage === 'identifier' ? (
                       <>
                         <div className="mb-7">
-                          <p className="text-sm font-semibold text-indigo-700">Welcome back</p>
-                          <h2 className="mt-2 text-3xl font-semibold tracking-tight">Log in to your account</h2>
+                          <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#F25C05]">Welcome back</p>
+                          <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900">Log in to your account</h2>
                           <p className="mt-2 text-sm leading-6 text-slate-500">Enter your email address or mobile number and we’ll send you a one-time code. No password needed.</p>
                         </div>
 
@@ -513,13 +570,13 @@ function App() {
                           <button
                             type="submit"
                             disabled={loginSubmitting}
-                            className="mt-2 flex w-full items-center justify-center rounded-xl bg-indigo-700 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-800 focus:outline-none focus:ring-4 focus:ring-indigo-200 disabled:cursor-not-allowed disabled:opacity-60"
+                            className="mt-2 flex w-full items-center justify-center rounded-xl bg-[#F25C05] px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#DC5200] focus:outline-none focus:ring-4 focus:ring-[#F25C05]/20 disabled:cursor-not-allowed disabled:opacity-60"
                           >
                             {loginSubmitting ? <><span className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />Sending code…</> : 'Send verification code'}
                           </button>
                           <p className="text-center text-xs leading-5 text-slate-500">
                             New here?{' '}
-                            <button type="button" onClick={() => switchAuthMode('register')} className="font-semibold text-indigo-700 hover:underline focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <button type="button" onClick={() => switchAuthMode('register')} className="font-semibold text-[#C2410C] hover:underline focus:outline-none focus:ring-2 focus:ring-[#F25C05]/40">
                               Create an account
                             </button>
                           </p>
@@ -528,8 +585,8 @@ function App() {
                     ) : (
                       <>
                         <div className="mb-7">
-                          <p className="text-sm font-semibold text-indigo-700">One-time code</p>
-                          <h2 className="mt-2 text-3xl font-semibold tracking-tight">Enter verification code</h2>
+                          <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#F25C05]">One-time code</p>
+                          <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900">Enter verification code</h2>
                           <p className="mt-2 text-sm leading-6 text-slate-500">We sent a six-digit code to your email address or mobile number. It expires after 10 minutes.</p>
                         </div>
 
@@ -544,7 +601,7 @@ function App() {
                             <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Code sent for</p>
                             <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
                               <p className="break-all text-sm font-semibold text-slate-900">{loginForm.identifier.trim()}</p>
-                              <button type="button" onClick={changeLoginIdentifier} className="text-xs font-semibold text-indigo-700 hover:underline focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                              <button type="button" onClick={changeLoginIdentifier} className="text-xs font-semibold text-[#C2410C] hover:underline focus:outline-none focus:ring-2 focus:ring-[#F25C05]/40">
                                 Change
                               </button>
                             </div>
@@ -573,7 +630,7 @@ function App() {
                           <button
                             type="submit"
                             disabled={loginVerifying || loginForm.otp.length !== 6}
-                            className="mt-2 flex w-full items-center justify-center rounded-xl bg-indigo-700 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-800 focus:outline-none focus:ring-4 focus:ring-indigo-200 disabled:cursor-not-allowed disabled:opacity-60"
+                            className="mt-2 flex w-full items-center justify-center rounded-xl bg-[#F25C05] px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#DC5200] focus:outline-none focus:ring-4 focus:ring-[#F25C05]/20 disabled:cursor-not-allowed disabled:opacity-60"
                           >
                             {loginVerifying ? <><span className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />Verifying…</> : 'Verify and log in'}
                           </button>
@@ -582,14 +639,14 @@ function App() {
                               type="button"
                               disabled={loginResending || loginCooldown > 0}
                               onClick={() => void resendLoginCode()}
-                              className="rounded-xl px-2 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:text-slate-400"
+                              className="rounded-xl px-2 py-2 text-sm font-semibold text-[#C2410C] hover:bg-[#FFF1E4] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/40 disabled:cursor-not-allowed disabled:text-slate-400"
                             >
                               {loginCooldown > 0 ? `Resend in ${loginCooldown}s` : loginResending ? 'Sending…' : 'Resend code'}
                             </button>
                             <button
                               type="button"
                               onClick={changeLoginIdentifier}
-                              className="rounded-xl px-2 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                              className="rounded-xl px-2 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-[#F25C05]/40"
                             >
                               Use a different contact
                             </button>
@@ -600,8 +657,8 @@ function App() {
                   ) : page === 'register' ? (
                     <>
                       <div className="mb-7">
-                        <p className="text-sm font-semibold text-indigo-700">Get started</p>
-                        <h2 className="mt-2 text-3xl font-semibold tracking-tight">Create your account</h2>
+                        <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#F25C05]">Get started</p>
+                        <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900">Create your account</h2>
                         <p className="mt-2 text-sm leading-6 text-slate-500">Enter your details and choose whether you want to verify by email or mobile.</p>
                       </div>
 
@@ -618,8 +675,8 @@ function App() {
                           <legend className="text-sm font-medium text-slate-700">Verification contact</legend>
                           <div className="mt-2 grid grid-cols-2 gap-2">
                             {(['email', 'mobile'] as const).map((channel) => (
-                              <label key={channel} className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl border px-3.5 py-3 text-sm font-semibold transition ${form.contactChannel === channel ? 'border-indigo-500 bg-indigo-50 text-indigo-800 ring-2 ring-indigo-100' : 'border-slate-200 text-slate-700 hover:border-slate-300'}`}>
-                                <input type="radio" name="contactChannel" value={channel} checked={form.contactChannel === channel} onChange={() => updateContactChannel(channel)} className="accent-indigo-600" />
+                              <label key={channel} className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl border px-3.5 py-3 text-sm font-semibold transition ${form.contactChannel === channel ? 'border-[#F25C05] bg-[#FFF7F1] text-[#C2410C] ring-2 ring-[#F25C05]/15' : 'border-slate-200 text-slate-700 hover:border-slate-300'}`}>
+                                <input type="radio" name="contactChannel" value={channel} checked={form.contactChannel === channel} onChange={() => updateContactChannel(channel)} className="accent-[#F25C05]" />
                                 {channel === 'email' ? 'Email address' : 'Mobile number'}
                               </label>
                             ))}
@@ -647,16 +704,20 @@ function App() {
                               ['customer', 'Customer', 'Send and receive deliveries.'],
                               ['partner', 'Delivery Partner', 'Join the delivery network.'],
                             ] as const).map(([role, title, description]) => (
-                              <label key={role} className={`flex cursor-pointer gap-3 rounded-xl border p-3.5 transition ${form.role === role ? 'border-indigo-500 bg-indigo-50 ring-2 ring-indigo-100' : 'border-slate-200 hover:border-slate-300'}`}>
-                                <input type="radio" name="role" value={role} checked={form.role === role} onChange={() => updateField('role', role)} className="mt-1 accent-indigo-600" />
+                              <label key={role} className={`flex cursor-pointer gap-3 rounded-xl border p-3.5 transition ${form.role === role ? 'border-[#F25C05] bg-[#FFF7F1] ring-2 ring-[#F25C05]/15' : 'border-slate-200 hover:border-slate-300'}`}>
+                                <input type="radio" name="role" value={role} checked={form.role === role} onChange={() => updateField('role', role)} className="mt-1 accent-[#F25C05]" />
                                 <span><span className="block text-sm font-semibold">{title}</span><span className="mt-0.5 block text-xs leading-5 text-slate-500">{description}</span></span>
                               </label>
                             ))}
                           </div>
                           {fieldErrors.role && <p className="mt-1 text-xs text-rose-700">{fieldErrors.role}</p>}
+                          <p className="mt-2 rounded-xl bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-600">
+                            Choose carefully: this account keeps the role selected here. Adding the other role
+                            later is not available yet.
+                          </p>
                         </fieldset>
 
-                        <button type="submit" disabled={submitting} className="mt-2 flex w-full items-center justify-center rounded-xl bg-indigo-700 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-800 focus:outline-none focus:ring-4 focus:ring-indigo-200 disabled:cursor-not-allowed disabled:opacity-60">
+                        <button type="submit" disabled={submitting} className="mt-2 flex w-full items-center justify-center rounded-xl bg-[#F25C05] px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#DC5200] focus:outline-none focus:ring-4 focus:ring-[#F25C05]/20 disabled:cursor-not-allowed disabled:opacity-60">
                           {submitting ? <><span className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />Creating account…</> : 'Create account'}
                         </button>
                         <p className="text-center text-xs leading-5 text-slate-500">We’ll send a six-digit verification code to your {form.contactChannel === 'email' ? 'email address' : 'mobile number'}. No password is needed.</p>
@@ -665,17 +726,17 @@ function App() {
                   ) : page === 'verify' ? (
                     <>
                       <div className="mb-7">
-                        <p className="text-sm font-semibold text-indigo-700">Contact verification</p>
-                        <h2 className="mt-2 text-3xl font-semibold tracking-tight">Verify your contact</h2>
+                        <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#F25C05]">Contact verification</p>
+                        <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900">Verify your contact</h2>
                         <p className="mt-2 text-sm leading-6 text-slate-500">
                           Enter the six-digit code sent to your {registrationChannel === 'email' ? 'email address' : 'mobile number'}. Codes expire after 10 minutes.
                         </p>
                       </div>
                       {notice && <div role={noticeIsError ? 'alert' : 'status'} className={`mb-5 rounded-xl border px-4 py-3 text-sm leading-6 ${noticeIsError ? 'border-rose-200 bg-rose-50 text-rose-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800'}`}>{notice}</div>}
-                      <section className="rounded-2xl border border-slate-200 p-4 sm:p-5">
+                      <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_2px_10px_rgba(15,23,42,0.04)] sm:p-5">
                         <div className="flex items-start justify-between gap-3">
                           <div>
-                            <h3 className="font-semibold">{registrationChannel === 'email' ? 'Email address' : 'Mobile number'}</h3>
+                            <h3 className="font-extrabold text-slate-900">{registrationChannel === 'email' ? 'Email address' : 'Mobile number'}</h3>
                             <p className="mt-1 break-all text-sm text-slate-500">{registrationDestination}</p>
                           </div>
                           <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800">Pending</span>
@@ -691,7 +752,7 @@ function App() {
                           maxLength={6}
                           value={code}
                           onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
-                          className="mt-1.5 block w-full rounded-xl border border-slate-200 px-3.5 py-3 text-center text-lg tracking-[0.4em] outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"
+                          className="mt-1.5 block w-full rounded-xl border border-slate-200 px-3.5 py-3 text-center text-lg tracking-[0.4em] outline-none focus:border-[#F25C05] focus:ring-4 focus:ring-[#F25C05]/15"
                           aria-label={`${registrationChannel} verification code`}
                         />
                         <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -699,7 +760,7 @@ function App() {
                             type="button"
                             disabled={verifying || code.length !== 6}
                             onClick={() => void verifyRegistration()}
-                            className="rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-800 focus:outline-none focus:ring-4 focus:ring-indigo-200 disabled:cursor-not-allowed disabled:opacity-50"
+                            className="rounded-xl bg-[#F25C05] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#DC5200] focus:outline-none focus:ring-4 focus:ring-[#F25C05]/20 disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             {verifying ? 'Verifying…' : `Verify ${registrationChannel === 'email' ? 'email' : 'mobile'}`}
                           </button>
@@ -707,7 +768,7 @@ function App() {
                             type="button"
                             disabled={resending || registerCooldown > 0}
                             onClick={() => void resendRegistrationCode()}
-                            className="rounded-xl px-2 py-2.5 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:text-slate-400"
+                            className="rounded-xl px-2 py-2.5 text-sm font-semibold text-[#C2410C] hover:bg-[#FFF1E4] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/40 disabled:cursor-not-allowed disabled:text-slate-400"
                           >
                             {registerCooldown > 0 ? `Resend in ${registerCooldown}s` : resending ? 'Sending…' : 'Resend code'}
                           </button>
@@ -722,7 +783,7 @@ function App() {
                           setNotice('')
                           setNoticeIsError(false)
                         }}
-                        className="mt-5 text-sm font-semibold text-slate-600 hover:text-slate-900 hover:underline focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        className="mt-5 text-sm font-semibold text-slate-600 hover:text-slate-900 hover:underline focus:outline-none focus:ring-2 focus:ring-[#F25C05]/40"
                       >
                         ← Change registration details
                       </button>
@@ -730,7 +791,7 @@ function App() {
                   ) : (
                     <div className="py-16 text-center">
                       <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-emerald-100 text-2xl text-emerald-700" aria-hidden="true">✓</div>
-                      <h2 className="mt-5 text-2xl font-semibold">Contact verified</h2>
+                      <h2 className="mt-5 text-2xl font-extrabold text-slate-900">Contact verified</h2>
                       {notice && <p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-slate-600">{notice}</p>}
                       {form.role === 'partner' && <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">Partner role stays unavailable until admin approval.</p>}
                       <button
@@ -747,18 +808,18 @@ function App() {
                           setNotice('Registration verified. Log in to continue.')
                           setNoticeIsError(false)
                         }}
-                        className="mt-6 rounded-xl bg-indigo-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-800 focus:outline-none focus:ring-4 focus:ring-indigo-200"
+                        className="mt-6 rounded-xl bg-[#F25C05] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#DC5200] focus:outline-none focus:ring-4 focus:ring-[#F25C05]/20"
                       >
                         Continue to login
                       </button>
                     </div>
                   )}
                 </>
-              )}
-            </div>
-          </section>
+              </div>
+            </section>
+          </div>
         </div>
-      </div>
+      )}
     </main>
   )
 
@@ -778,21 +839,26 @@ function App() {
           <PartnerRoute
             checkingSession={checkingSession}
             user={currentUser}
+            onUserChange={setCurrentUser}
             onLoggedOut={handleLoggedOut}
           />
         }
       >
-        <Route index element={<Navigate to="/partner/dashboard" replace />} />
-        <Route path="dashboard" element={<PartnerDashboardPage />} />
-        <Route path="offers" element={<PartnerOffersPage />} />
-        <Route path="deliveries" element={<PartnerDeliveriesPage />} />
-        <Route path="deliveries/:requestId" element={<DeliveryDetailPage />} />
+        <Route index element={<PartnerEntryRedirect />} />
+        <Route element={<RequireActivePartner />}>
+          <Route path="dashboard" element={<PartnerDashboardPage />} />
+          <Route path="offers" element={<PartnerOffersPage />} />
+          <Route path="offers/:offerId" element={<PartnerOpportunityPage />} />
+          <Route path="deliveries" element={<PartnerDeliveriesPage />} />
+          <Route path="deliveries/:requestId" element={<DeliveryDetailPage />} />
+        </Route>
         <Route path="notifications" element={<NotificationsPage />} />
         <Route path="profile" element={<PartnerProfilePage />} />
-        <Route path="profile/edit" element={<EditPartnerProfilePage />} />
-        <Route path="kyc" element={<PartnerKycPage />} />
-        <Route path="kyc/status" element={<KycStatusPage />} />
-        <Route path="*" element={<Navigate to="/partner/dashboard" replace />} />
+        <Route path="service" element={<PartnerServicePage />} />
+        <Route path="profile/edit" element={<Navigate to="/partner/profile?edit=1" replace />} />
+        <Route path="kyc" element={<Navigate to="/partner/profile?tab=kyc" replace />} />
+        <Route path="kyc/status" element={<Navigate to="/partner/profile?tab=status" replace />} />
+        <Route path="*" element={<PartnerEntryRedirect />} />
       </Route>
       <Route
         path="/customer"
@@ -800,22 +866,27 @@ function App() {
           <CustomerRoute
             checkingSession={checkingSession}
             user={currentUser}
+            onUserChange={setCurrentUser}
             onLoggedOut={handleLoggedOut}
           />
         }
       >
-        <Route index element={<Navigate to="/customer/requests" replace />} />
+        <Route index element={<Navigate to="/customer/dashboard" replace />} />
+        <Route path="dashboard" element={<CustomerDashboardPage />} />
         <Route path="requests" element={<CustomerRequestsPage />} />
-        <Route path="requests/new" element={<CreateRequestPage />} />
+        <Route path="requests/new" element={<NewRequestPage />} />
+        <Route path="requests/new/pickup-drop" element={<CreateRequestPage />} />
         <Route path="requests/:requestId" element={<DeliveryDetailPage />} />
         <Route path="notifications" element={<NotificationsPage />} />
-        <Route path="*" element={<Navigate to="/customer/requests" replace />} />
+        <Route path="*" element={<Navigate to="/customer/dashboard" replace />} />
       </Route>
       <Route path="/admin/login" element={<AdminLoginPage />} />
       <Route path="/admin" element={<AdminRoute />}>
         <Route index element={<Navigate to="/admin/applications" replace />} />
         <Route path="applications" element={<AdminApplicationsPage />} />
         <Route path="applications/:partnerId" element={<AdminApplicationDetailPage />} />
+        <Route path="services" element={<AdminServicesPage />} />
+        <Route path="reports" element={<AdminReportsPage />} />
         <Route path="*" element={<Navigate to="/admin/applications" replace />} />
       </Route>
       <Route path="*" element={<NotFoundPage />} />

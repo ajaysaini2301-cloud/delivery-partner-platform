@@ -225,6 +225,17 @@ def _like_pattern(search: str) -> str:
     return f"%{escaped}%"
 
 
+def _application_search_clause(search: str) -> tuple[str, list[object]]:
+    pattern = _like_pattern(search)
+    return (
+        """(LOWER(u.full_name) LIKE %s ESCAPE '!'
+             OR LOWER(u.email) LIKE %s ESCAPE '!'
+             OR LOWER(u.mobile) LIKE %s ESCAPE '!'
+             OR CAST(p.user_id AS TEXT) = %s)""",
+        [pattern, pattern, pattern, search],
+    )
+
+
 def list_partner_applications(status=None, search=None, limit=None, offset=None) -> dict:
     status_filter = _parse_status_filter(status)
     search_filter = _parse_search(search)
@@ -237,14 +248,9 @@ def list_partner_applications(status=None, search=None, limit=None, offset=None)
         where_clauses.append("p.kyc_status = %s")
         params.append(status_filter)
     if search_filter is not None:
-        pattern = _like_pattern(search_filter)
-        where_clauses.append(
-            """(LOWER(u.full_name) LIKE %s ESCAPE '!'
-                 OR LOWER(u.email) LIKE %s ESCAPE '!'
-                 OR LOWER(u.mobile) LIKE %s ESCAPE '!'
-                 OR CAST(p.user_id AS TEXT) = %s)"""
-        )
-        params.extend([pattern, pattern, pattern, search_filter])
+        search_clause, search_params = _application_search_clause(search_filter)
+        where_clauses.append(search_clause)
+        params.extend(search_params)
     where_sql = " AND ".join(where_clauses) if where_clauses else "TRUE"
 
     with get_db_connection() as conn:
@@ -295,6 +301,36 @@ def list_partner_applications(status=None, search=None, limit=None, offset=None)
             "status": status_filter,
             "search": search_filter,
         },
+    }
+
+
+def get_partner_application_summary(search=None) -> dict:
+    search_filter = _parse_search(search)
+    where_clauses: list[str] = []
+    params: list[object] = []
+    if search_filter is not None:
+        search_clause, search_params = _application_search_clause(search_filter)
+        where_clauses.append(search_clause)
+        params.extend(search_params)
+    where_sql = " AND ".join(where_clauses) if where_clauses else "TRUE"
+
+    status_counts = {status: 0 for status in ALL_KYC_STATUSES}
+    with get_db_connection() as conn:
+        rows = conn.execute(
+            f"""SELECT p.kyc_status, COUNT(*)
+                FROM partner_profiles p
+                JOIN users u ON u.id = p.user_id
+                WHERE {where_sql}
+                GROUP BY p.kyc_status""",
+            params,
+        ).fetchall()
+    for status, count in rows:
+        if status in status_counts:
+            status_counts[status] = int(count)
+    return {
+        "status_counts": status_counts,
+        "total": sum(status_counts.values()),
+        "search": search_filter,
     }
 
 

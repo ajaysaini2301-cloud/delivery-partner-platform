@@ -1,10 +1,13 @@
-import { Link, Navigate } from 'react-router-dom'
+import { Link, Navigate, Outlet, useOutletContext } from 'react-router-dom'
 import type { AuthUser } from '../api'
 import PartnerLayout from '../layouts/PartnerLayout'
+import type { PartnerOutletContext } from '../types/partner'
+import { isActivePartnerWorkspace, partnerOnboardingPath } from '../utils/partnerAccess'
 
 interface PartnerRouteProps {
   checkingSession: boolean
   user: AuthUser | null
+  onUserChange: (user: AuthUser) => void
   onLoggedOut: (message?: string, isError?: boolean) => void
 }
 
@@ -42,11 +45,35 @@ function PartnerAccessDenied() {
   )
 }
 
-function PartnerRoute({ checkingSession, user, onLoggedOut }: PartnerRouteProps) {
+export function PartnerEntryRedirect() {
+  const { user } = useOutletContext<PartnerOutletContext>()
+  return (
+    <Navigate
+      to={isActivePartnerWorkspace(user) ? '/partner/dashboard' : partnerOnboardingPath(user)}
+      replace
+    />
+  )
+}
+
+export function RequireActivePartner() {
+  const context = useOutletContext<PartnerOutletContext>()
+  if (!isActivePartnerWorkspace(context.user)) {
+    return <Navigate to={partnerOnboardingPath(context.user)} replace />
+  }
+  return <Outlet context={context} />
+}
+
+function PartnerRoute({ checkingSession, user, onUserChange, onLoggedOut }: PartnerRouteProps) {
   if (checkingSession) return <SessionLoader />
   if (!user) return <Navigate to="/" replace />
   if (!user.roles.includes('partner')) return <PartnerAccessDenied />
-  return <PartnerLayout user={user} onLoggedOut={onLoggedOut} />
+  return (
+    <PartnerLayout
+      user={user}
+      onUserChange={onUserChange}
+      onLoggedOut={onLoggedOut}
+    />
+  )
 }
 
 export default PartnerRoute

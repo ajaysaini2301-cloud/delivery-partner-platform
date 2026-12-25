@@ -33,7 +33,7 @@ def parse_radius(value, default: float = DEFAULT_RADIUS_KM) -> float:
 
 def _has_active_job(conn, user_id: int) -> bool:
     row = conn.execute(
-        "SELECT 1 FROM delivery_requests WHERE partner_id = %s AND status = ANY(%s) LIMIT 1",
+        "SELECT 1 FROM delivery_requests WHERE partner_id = %s AND engagement_mode = 'instant' AND status = ANY(%s) LIMIT 1",
         (user_id, list(ACTIVE_JOB_STATUSES)),
     ).fetchone()
     return row is not None
@@ -134,17 +134,22 @@ def update_location(account: AccountContext, data: object) -> dict:
 def find_eligible_partners(conn, lat: float, lon: float, radius_km: float, *,
                            limit: int = MAX_DISCOVERY_RESULTS, only_ids: list[int] | None = None,
                            exclude_customer_id: int | None = None, exclude_request_id: int | None = None):
-    """Return (partner_id, full_name, distance_km) for online, fresh, idle, approved partners."""
+    """Return (partner_id, full_name, distance_km) for online, fresh, idle, approved partners
+    whose approved pickup-drop service covers the distance."""
     distance = haversine("%(lat)s", "%(lon)s", "a.latitude", "a.longitude")
     sql = f"""
         SELECT a.user_id, u.full_name, {distance} AS distance_km
         FROM partner_availability a
         JOIN partner_profiles p ON p.user_id = a.user_id AND p.approval_status = 'approved'
         JOIN users u ON u.id = a.user_id AND u.account_status = 'active'
+        JOIN partner_services ps ON ps.partner_id = a.user_id AND ps.is_active AND ps.accepting_work
+             AND ps.service_mode = 'pickup_drop' AND ps.approval_status = 'approved'
         WHERE a.status = 'online'
           AND a.location_updated_at > NOW() - make_interval(mins => %(fresh)s)
+          AND {distance} <= ps.service_radius_km
           AND NOT EXISTS (SELECT 1 FROM delivery_requests d
-                          WHERE d.partner_id = a.user_id AND d.status = ANY(%(active)s))
+                          WHERE d.partner_id = a.user_id AND d.engagement_mode = 'instant'
+                            AND d.status = ANY(%(active)s))
           AND (%(customer)s::BIGINT IS NULL OR a.user_id <> %(customer)s::BIGINT)
           AND (%(only)s::BIGINT[] IS NULL OR a.user_id = ANY(%(only)s::BIGINT[]))
           AND (%(request)s::BIGINT IS NULL OR NOT EXISTS (

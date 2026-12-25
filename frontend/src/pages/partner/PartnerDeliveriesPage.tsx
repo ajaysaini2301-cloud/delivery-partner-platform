@@ -1,17 +1,25 @@
 import { Link } from 'react-router-dom'
 import StatusFilterList from '../../components/delivery/StatusFilterList'
-import { usePolling } from '../../hooks/usePolling'
+import { SHARED_POLL_KEYS, useSharedPolling } from '../../context/SharedPolling'
 import { availabilityService, partnerJobService } from '../../services/deliveryService'
 
 function PartnerDeliveriesPage() {
-  const offers = usePolling(() => partnerJobService.listOffers('pending', 0, 1), 10000)
-  const availability = usePolling(availabilityService.get, 15000)
+  const offers = useSharedPolling(
+    SHARED_POLL_KEYS.partnerPendingOffers,
+    () => partnerJobService.listOffers('pending'),
+    10000,
+  )
+  const availability = useSharedPolling(
+    SHARED_POLL_KEYS.partnerAvailability,
+    availabilityService.get,
+    15000,
+  )
   const pendingOffers = offers.data?.total ?? 0
   const offline = availability.data?.status === 'offline'
 
   return (
     <div>
-      <h1 className="mb-5 text-2xl font-semibold tracking-tight text-slate-900">My deliveries</h1>
+      <h1 className="mb-5 text-2xl font-semibold tracking-tight text-slate-900">My jobs</h1>
       {offline && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           <span>You are offline. Delivery offers only go to online partners.</span>

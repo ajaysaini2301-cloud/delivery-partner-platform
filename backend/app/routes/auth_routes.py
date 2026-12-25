@@ -171,3 +171,14 @@ def switch_role():
         return jsonify(auth_service.switch_role(token, _body().get("role")))
     except AuthError as exc:
         return _error(exc.code, exc.status)
+
+
+@auth_bp.post("/add-partner-role")
+def add_partner_role():
+    token = _session_token()
+    if not token:
+        return _error("unauthenticated", 401)
+    try:
+        return jsonify({"user": auth_service.add_partner_role(token)})
+    except AuthError as exc:
+        return _error(exc.code, exc.status)

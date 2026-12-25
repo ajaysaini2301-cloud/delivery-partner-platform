@@ -1,10 +1,13 @@
 import type { AuthUser } from '../api'
 
 export type DeliveryStatus =
-  | 'open' | 'reserved' | 'confirmed' | 'picked_up' | 'completed' | 'cancelled' | 'expired' | 'failed'
+  | 'open' | 'reserved' | 'confirmed' | 'picked_up' | 'in_progress' | 'completion_submitted'
+  | 'completed' | 'cancelled' | 'expired' | 'failed'
+export type EngagementMode = 'instant' | 'quote'
 export type PricingMode = 'fixed' | 'negotiable'
-export type TimingMode = 'now' | 'within' | 'scheduled'
-export type AssignmentMode = 'selected' | 'open'
+export type TimingMode = 'now' | 'within' | 'scheduled' | 'flexible'
+export type AssignmentMode = 'single' | 'selected' | 'open'
+export type ServiceMode = 'on_site' | 'pickup_drop'
 export type PartyRole = 'customer' | 'partner'
 export type AvailabilityStatus = 'offline' | 'online' | 'busy'
 
@@ -28,14 +31,74 @@ export interface NearbyPartner {
   distance_km: number
 }
 
+export type OfferStatus =
+  | 'pending' | 'interested' | 'standby' | 'accepted' | 'declined' | 'closed' | 'expired' | 'withdrawn'
+
+/** What a Customer sees to compare Partners: their own approved service and platform history. */
+export interface PartnerCard {
+  service_name: string | null
+  service_description: string | null
+  service_mode: ServiceMode | null
+  experience_years: number | null
+  price_amount: string | null
+  price_unit: string | null
+  working_hours: string | null
+  capabilities: { vehicle_type?: string; max_load_kg?: number }
+  service_approved: boolean
+  rating_avg: number | null
+  rating_count: number
+  completed_jobs: number
+  kyc_verified: boolean
+}
+
+export interface SendLimits {
+  mode: 'single' | 'multiple' | 'broadcast' | null
+  live: number
+  max: number | null
+  remaining: number
+}
+
 export interface DeliveryOfferSummary {
   id: number
   partner_id: number
   partner_name: string
-  status: 'pending' | 'accepted' | 'declined' | 'closed' | 'expired' | 'withdrawn'
+  status: OfferStatus
   source: 'selected' | 'broadcast'
   distance_km: number | null
   expires_at: string
+  quote_amount: string | null
+  message: string | null
+  interested_at: string | null
+  partner: PartnerCard | null
+}
+
+export interface AgreementVersion {
+  id: number
+  version: number
+  proposer_role: PartyRole
+  price: string
+  scope: string
+  start_at: string | null
+  expected_completion_date: string | null
+  materials: 'customer' | 'partner' | 'shared' | null
+  extra_terms: string | null
+  status: 'proposed' | 'accepted' | 'countered' | 'superseded' | 'void'
+  accepted_at: string | null
+  created_at: string
+}
+
+export interface AgreementState {
+  current: AgreementVersion | null
+  pending: AgreementVersion | null
+  history: AgreementVersion[]
+  rounds_used: number
+  max_rounds: number
+}
+
+export interface ReviewInfo {
+  rating: number
+  comment: string | null
+  created_at: string
 }
 
 export interface PriceHistoryItem {
@@ -56,13 +119,23 @@ export interface DeliveryDetail {
   id: number
   status: DeliveryStatus
   viewer_role: PartyRole
+  service_mode: ServiceMode
+  service_label: string
+  engagement_mode: EngagementMode
+  location_model: 'route' | 'work_site'
+  title: string | null
+  details: string | null
+  work_locality: string | null
+  work_address?: string
+  work_latitude?: number
+  work_longitude?: number
   product_description: string
   product_notes: string | null
   pickup_address: string
   drop_address: string
   timing: Timing
   pricing_mode: PricingMode
-  assignment_mode: AssignmentMode
+  assignment_mode: AssignmentMode | null
   initial_price: string
   current_price: string
   agreed_price: string | null
@@ -73,6 +146,9 @@ export interface DeliveryDetail {
   reservation_expires_at: string | null
   confirmed_at: string | null
   picked_up_at: string | null
+  started_at: string | null
+  completion_submitted_at: string | null
+  completion_note: string | null
   completed_at: string | null
   cancelled_at: string | null
   cancel_reason: string | null
@@ -80,7 +156,10 @@ export interface DeliveryDetail {
   created_at: string
   updated_at: string
   counterpart: { id: number; name: string } | null
+  agreement: AgreementState | null
+  review: ReviewInfo | null
   allowed_actions: string[]
+  action_requirements: Record<string, 'reason_required'>
   pickup_latitude?: number
   pickup_longitude?: number
   drop_latitude?: number | null
@@ -88,6 +167,8 @@ export interface DeliveryDetail {
   pickup_code?: string
   delivery_code?: string
   offers?: DeliveryOfferSummary[]
+  partner_service?: PartnerCard | null
+  send_limits?: SendLimits
   price_history: PriceHistoryItem[]
   events: DeliveryEvent[]
 }
@@ -96,6 +177,11 @@ export interface DeliverySummary {
   id: number
   status: DeliveryStatus
   viewer_role: PartyRole
+  service_mode: ServiceMode
+  service_label: string
+  engagement_mode: EngagementMode
+  title: string | null
+  work_locality: string | null
   product_description: string
   pickup_address: string
   drop_address: string
@@ -131,6 +217,51 @@ export interface PartnerOffer {
   price: string
   timing: Timing
   customer_name: string
+  service_mode: ServiceMode
+  service_label: string
+  engagement_mode: EngagementMode
+  assignment_mode: AssignmentMode | null
+  /** "reserve": accepting books the request; "interest": the Customer confirms one of several Partners. */
+  accept_behaviour: 'reserve' | 'interest'
+  product_notes: string | null
+  title: string | null
+  details: string | null
+  work_locality: string | null
+  budget: string | null
+  quote_amount: string | null
+  message: string | null
+  interested_at: string | null
+}
+
+export interface PartnerOfferDetail extends PartnerOffer {
+  can_accept: boolean
+  can_decline: boolean
+  can_withdraw_interest: boolean
+  can_message: boolean
+  is_connected: boolean
+}
+
+export interface CreateQuoteRequestInput {
+  service_mode: 'on_site'
+  title: string
+  details: string
+  work_address: string
+  work_locality: string
+  work_latitude: number
+  work_longitude: number
+  timing_mode: 'flexible' | 'scheduled'
+  scheduled_at?: string
+  budget?: string
+  radius_km?: number
+}
+
+export interface AgreementInput {
+  price: string
+  scope: string
+  start_at?: string
+  expected_completion_date?: string
+  materials?: 'customer' | 'partner' | 'shared'
+  extra_terms?: string
 }
 
 export interface ChatMessage {
@@ -166,7 +297,7 @@ export interface CreateRequestInput {
   scheduled_at?: string
   pricing_mode: PricingMode
   price: string
-  assignment_mode: AssignmentMode
+  assignment_mode?: AssignmentMode
   partner_ids?: number[]
   radius_km?: number
 }

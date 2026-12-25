@@ -2,15 +2,13 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useLocation, useOutletContext, useSearchParams } from 'react-router-dom'
 import { getApiError } from '../../api'
+import AdminApplicationStatusChip from '../../components/admin/AdminApplicationStatusChip'
 import { ErrorCard, LoadingCard } from '../../components/partner/Feedback'
-import KycStatusBadge from '../../components/partner/KycStatusBadge'
 import { adminService } from '../../services/adminService'
-import type { AdminApplicationListResponse, AdminOutletContext } from '../../types/admin'
+import type { AdminApplicationListResponse, AdminApplicationSummaryResponse, AdminOutletContext } from '../../types/admin'
 import type { KycStatus } from '../../types/partner'
 import { adminErrorMessage } from '../../utils/adminPresentation'
 import {
-  APPROVAL_STATUS_LABELS,
-  APPROVAL_STATUS_STYLES,
   KYC_STATUS_LABELS,
   formatDateTime,
 } from '../../utils/partnerPresentation'
@@ -41,6 +39,7 @@ function AdminApplicationsPage() {
   const [searchInput, setSearchInput] = useState(searchFilter)
   const [searchError, setSearchError] = useState('')
   const [data, setData] = useState<AdminApplicationListResponse | null>(null)
+  const [summary, setSummary] = useState<AdminApplicationSummaryResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
@@ -48,6 +47,21 @@ function AdminApplicationsPage() {
   useEffect(() => {
     setSearchInput(searchFilter)
   }, [searchFilter])
+
+  useEffect(() => {
+    const trimmed = searchInput.trim()
+    if (trimmed === searchFilter) return undefined
+    const timer = window.setTimeout(() => {
+      if (trimmed.length > 100) {
+        setSearchError('Search must be 100 characters or fewer.')
+        return
+      }
+      setSearchError('')
+      updateQuery({ search: trimmed || null, offset: null })
+    }, 350)
+    return () => window.clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchInput, searchFilter])
 
   useEffect(() => {
     let cancelled = false
@@ -81,13 +95,36 @@ function AdminApplicationsPage() {
     }
   }, [statusFilter, searchFilter, offset, reloadKey, onSessionExpired])
 
-  function updateQuery(updates: Record<string, string | null>) {
-    const next = new URLSearchParams(searchParams)
-    for (const [key, value] of Object.entries(updates)) {
-      if (value) next.set(key, value)
-      else next.delete(key)
+  useEffect(() => {
+    let cancelled = false
+    adminService
+      .getApplicationSummary(searchFilter || undefined)
+      .then((result) => {
+        if (!cancelled) setSummary(result)
+      })
+      .catch((failure) => {
+        if (cancelled) return
+        const apiError = getApiError(failure)
+        if (apiError.status === 401) {
+          onSessionExpired()
+          return
+        }
+        setSummary(null)
+      })
+    return () => {
+      cancelled = true
     }
-    setSearchParams(next)
+  }, [searchFilter, reloadKey, onSessionExpired])
+
+  function updateQuery(updates: Record<string, string | null>) {
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current)
+      for (const [key, value] of Object.entries(updates)) {
+        if (value) next.set(key, value)
+        else next.delete(key)
+      }
+      return next
+    })
   }
 
   function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
@@ -125,7 +162,7 @@ function AdminApplicationsPage() {
             resubmission. Every status change is recorded in the append-only review history.
           </p>
         </div>
-        {data && !loading && !error && (
+        {data && !error && (
           <p className="text-sm text-slate-500">
             <span className="font-semibold text-slate-900">{data.pagination.total}</span>{' '}
             application{data.pagination.total === 1 ? '' : 's'}
@@ -151,11 +188,12 @@ function AdminApplicationsPage() {
               }
               className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm text-slate-900 outline-none transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"
             >
-              <option value="">All statuses</option>
+              <option value="">All statuses{summary ? ` (${summary.total})` : ''}</option>
               {(Object.entries(KYC_STATUS_LABELS) as [KycStatus, string][]).map(
                 ([value, label]) => (
                   <option key={value} value={value}>
                     {label}
+                    {summary ? ` (${summary.status_counts[value]})` : ''}
                   </option>
                 ),
               )}
@@ -178,13 +216,7 @@ function AdminApplicationsPage() {
               className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"
             />
           </div>
-          <div className="flex gap-2">
-            <button
-              type="submit"
-              className="flex-1 rounded-xl bg-indigo-700 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-800 focus:outline-none focus:ring-4 focus:ring-indigo-200 sm:flex-none"
-            >
-              Apply search
-            </button>
+          <div className="flex items-end gap-2">
             {hasFilters && (
               <button
                 type="button"
@@ -196,6 +228,9 @@ function AdminApplicationsPage() {
             )}
           </div>
         </form>
+        <p className="mt-2 text-xs text-slate-500">
+          Status and search filters apply automatically. Status counts reflect the current search.
+        </p>
         {searchError && (
           <p role="alert" className="mt-2 text-xs text-rose-700">
             {searchError}
@@ -273,12 +308,10 @@ function AdminApplicationsPage() {
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2 lg:flex-col lg:items-end">
-                      <KycStatusBadge status={item.kyc_status} />
-                      <span
-                        className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${APPROVAL_STATUS_STYLES[item.approval_status]}`}
-                      >
-                        {APPROVAL_STATUS_LABELS[item.approval_status]}
-                      </span>
+                      <AdminApplicationStatusChip
+                        kycStatus={item.kyc_status}
+                        approvalStatus={item.approval_status}
+                      />
                       <span className="text-sm font-semibold text-indigo-700 group-hover:underline">
                         Review application →
                       </span>

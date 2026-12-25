@@ -1,9 +1,11 @@
 import axios from 'axios'
 import { ApiError, api } from '../api'
+import type { AdminServiceItem, ProblemReport } from '../types/catalog'
 import type {
   AdminAccount,
   AdminApplicationDetailResponse,
   AdminApplicationListResponse,
+  AdminApplicationSummaryResponse,
   AdminReviewPayload,
   AdminReviewResponse,
 } from '../types/admin'
@@ -37,6 +39,40 @@ async function throwParsedBlobError(failure: unknown): Promise<never> {
 }
 
 export const adminService = {
+  listServices(status: string, query: string, offset = 0, limit = 20) {
+    return api
+      .get<{ items: AdminServiceItem[]; total: number; limit: number; offset: number }>('/api/admin/services', {
+        params: { status: status || undefined, q: query || undefined, offset, limit },
+      })
+      .then(({ data }) => data)
+  },
+
+  getService(serviceId: number) {
+    return api.get<AdminServiceItem>(`/api/admin/services/${serviceId}`).then(({ data }) => data)
+  },
+
+  reviewService(serviceId: number, action: 'approve' | 'reject' | 'suspend', reason: string) {
+    return api
+      .post<AdminServiceItem>(`/api/admin/services/${serviceId}/review`, { action, reason: reason || undefined })
+      .then(({ data }) => data)
+  },
+
+  listReports(status: 'open' | 'reviewed' | '', offset = 0, limit = 20) {
+    return api
+      .get<{ items: ProblemReport[]; total: number; limit: number; offset: number }>('/api/admin/reports', {
+        params: { status: status || undefined, offset, limit },
+      })
+      .then(({ data }) => data)
+  },
+
+  reviewReport(reportId: number, note: string) {
+    return api
+      .post<{ id: number; status: 'reviewed'; admin_note: string | null }>(`/api/admin/reports/${reportId}/review`, {
+        note: note || undefined,
+      })
+      .then(({ data }) => data)
+  },
+
   login(emailOrMobile: string, password: string) {
     return api
       .post<{ admin: AdminAccount }>('/api/admin/auth/login', {
@@ -66,6 +102,14 @@ export const adminService = {
     if (input.offset !== undefined) params.offset = input.offset
     return api
       .get<AdminApplicationListResponse>('/api/admin/partner-applications', { params })
+      .then(({ data }) => data)
+  },
+
+  getApplicationSummary(search?: string) {
+    const params: Record<string, string> = {}
+    if (search) params.search = search
+    return api
+      .get<AdminApplicationSummaryResponse>('/api/admin/partner-applications/summary', { params })
       .then(({ data }) => data)
   },
 

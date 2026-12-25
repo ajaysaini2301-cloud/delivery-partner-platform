@@ -43,6 +43,12 @@ export interface AdminApplicationListResponse {
   }
 }
 
+export interface AdminApplicationSummaryResponse {
+  status_counts: Record<KycStatus, number>
+  total: number
+  search: string | null
+}
+
 export interface AdminKycDocument {
   id: number
   document_type: DocumentType

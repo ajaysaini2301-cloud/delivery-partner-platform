@@ -268,6 +268,8 @@ def test_current_document_uniqueness_and_type_number_constraints(test_db_connect
             "006_login_attempts",
             "007_passwordless_auth",
             "008_delivery_match_radius",
+            "009_multi_service_connection",
+            "010_partner_created_services",
         ]
     first = create_account(test_db_connection, "constraints-doc-a")
     second = create_account(test_db_connection, "constraints-doc-b")

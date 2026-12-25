@@ -25,4 +25,4 @@ Backend tests use pytest and are named `test_*.py`; add focused cases in `backen
 
 ## Commit & Pull Request Guidelines
 
-Git history is not present in this checkout, so no established commit format can be confirmed. Use concise imperative commit subjects (for example, `Add partner approval guard`). Pull requests should explain the behavior changed, link a related issue when available, and include relevant test/build results. Add screenshots for visible UI changes and call out any database schema or configuration changes.
+Use concise imperative commit subjects (for example, `Add partner approval guard`). Pull requests should explain the behavior changed, link a related issue when available, and include relevant test/build results. Add screenshots for visible UI changes and call out any database schema or configuration changes.

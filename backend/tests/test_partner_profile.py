@@ -274,6 +274,43 @@ def test_pending_and_approved_partner_status_loader_is_db_authoritative(
     authorization.require_approved_partner(approved_account)
 
 
+def test_login_payload_includes_partner_approval_status(
+    partner_env, test_db_connection, monkeypatch, capsys
+):
+    monkeypatch.setenv("DEV_MODE", "true")
+    monkeypatch.setenv("FLASK_ENV", "development")
+    monkeypatch.setenv("APP_ENV", "development")
+    partner_env.config["SESSION_COOKIE_SECURE"] = False
+    account = create_account(test_db_connection, "login-approval-status")
+    with test_db_connection.cursor() as cursor:
+        cursor.execute(
+            """INSERT INTO partner_profiles
+                   (user_id, date_of_birth, gender, address_line, city, state, pincode)
+               VALUES (%s, '1995-05-15', 'female', '12 Lake View Road', 'Pune', 'Maharashtra', '411001')""",
+            (account.user_id,),
+        )
+
+    client = partner_env.test_client()
+    request_otp = client.post("/api/auth/login", json={"email_or_mobile": account.email})
+    assert request_otp.status_code == 200, request_otp.get_json()
+    otp = parse_dev_otp(capsys.readouterr().out, "login")
+    logged_in = client.post(
+        "/api/auth/login/verify-otp",
+        json={"email_or_mobile": account.email, "otp": otp},
+    )
+    assert logged_in.status_code == 200, logged_in.get_json()
+    assert logged_in.get_json()["user"]["partner_approval_status"] == "pending"
+
+    with test_db_connection.cursor() as cursor:
+        cursor.execute(
+            "UPDATE partner_profiles SET kyc_status = 'approved', approval_status = 'approved' WHERE user_id = %s",
+            (account.user_id,),
+        )
+    me = client.get("/api/auth/me")
+    assert me.status_code == 200
+    assert me.get_json()["user"]["partner_approval_status"] == "approved"
+
+
 def test_login_session_cookie_is_sent_to_partner_routes_and_cleared_on_logout(
     partner_env, test_db_connection, monkeypatch, capsys
 ):

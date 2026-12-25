@@ -41,6 +41,7 @@ class AccountContext:
             "email": self.email,
             "roles": list(self.roles),
             "active_role": self.active_role,
+            "partner_approval_status": self.partner_approval_status,
         }
 
 

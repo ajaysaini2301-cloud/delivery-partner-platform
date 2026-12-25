@@ -2,6 +2,8 @@
 
 This file records confirmed rules. Anything not explicitly settled belongs in `09-open-decisions.md`.
 
+> Multi-service rules (categories, service profiles, quote responses, selection, versioned agreements, completion confirmation, reviews and problem reports) are recorded in `connection_and_agreement_lifecycle.md` and the 2026-12-25 decision in `09-open-decisions.md`. Rules below about Partner roles apply to all service categories; delivery-specific rules apply to the Delivery category.
+
 ## Accounts and roles
 1. MVP has Customer and Delivery Partner roles only.
 2. Common registration/login is used.

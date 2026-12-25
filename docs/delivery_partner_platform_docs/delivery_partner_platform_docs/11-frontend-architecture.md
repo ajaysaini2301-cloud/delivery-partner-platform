@@ -268,6 +268,9 @@ Files: `src/types/admin.ts`, `src/services/adminService.ts`, `src/utils/adminPre
 - Private photos/documents are fetched as authenticated blobs only, shown via object URLs or downloaded through temporary anchors; object URLs are revoked on cleanup and nothing private is stored in browser storage. `401` responses route through session-expiry handling back to `/admin/login`.
 - `AdminRoute` is navigation-only; every Admin API still enforces active Admin authorization, `Cache-Control: private, no-store` and private-file headers server-side.
 
+## Multi-service routes (2026-12-25)
+See `ui_ux_workflow.md`. Current (after the Partner-created-services change): `/customer/requests/new` (describe your work, no category cards), `/customer/requests/new/pickup-drop` (existing delivery form without partner selection), `/partner/service` (the Partner's single service), `/partner/offers/:offerId`, `/admin/services`, `/admin/reports`. Request pages use `components/delivery/SendToPartners.tsx` (matches + send option) and `ResponsesPanel.tsx` (Partner replies + confirm). `DeliveryDetailPage` renders `components/delivery/QuoteRequestDetail.tsx` for quote requests; shared detail UI lives in `components/delivery/detailUi.tsx`.
+
 ## Implementation discipline
 For each task:
 1. Inspect current frontend structure and conventions.

@@ -100,6 +100,59 @@ _Working defaults chosen 2026-12-23 are recorded under Resolved decisions; revis
 - Date: 2026-12-24
 - Documents/tasks affected: `06-api-and-ui-planning.md`, `09-open-decisions.md`, `frontend/src/pages/customer/CreateRequestPage.tsx`, `frontend/src/pages/shared/DeliveryDetailPage.tsx`, `frontend/src/components/maps/`, `frontend/src/utils/googleMaps.ts`, `frontend/src/utils/deliveryPresentation.ts`, `frontend/.env.example`, `backend/tests/test_delivery_flow.py`; no migration/schema change.
 
+### Customer to Delivery Partner role acquisition (P3-14, 2026-12-25)
+- Decision: An authenticated active account whose `active_role` is `customer` can add the assigned `partner` role through `POST /api/auth/add-partner-role` and the Account panel's "Become a Delivery Partner" action. The endpoint does not require a new OTP, does not switch `active_role` away from `customer`, does not create a partner profile or approval, and is idempotent when the partner role is already assigned. Non-customer active accounts receive `403 customer_role_required`. Existing Partner profile/KYC onboarding and Admin review apply unchanged; switching `active_role` to `partner` still requires approval. No schema migration was needed because `user_roles` already supports multiple role capabilities. Other accounts with partner capability can use /api/auth/switch-role; partner role activation remains manual after approval.
+- Options considered: OTP re-verification during upgrade versus using the existing authenticated active customer session; auto-switching active role versus keeping customer active until manual switch; automatic partner approval versus existing Admin review. The conservative default was approved.
+- User-approved choice: User selected the proposed default with "P3-14 default se karo" on 2026-12-25.
+- Date: 2026-12-25
+- Documents/tasks affected: `backend/app/services/auth_service.py`, `backend/app/routes/auth_routes.py`, `backend/tests/test_authorization.py`, `frontend/src/AccountPanel.tsx`, `frontend/src/api.ts`, `backend/README.md`.
+
+### Multi-service Customer–Partner connection (2026-12-25)
+- Decision: The product direction changes from a delivery-only marketplace to a **Multi-Service Partner Platform** built around Requirement → qualified Partner discovery → connection → communication → mutual agreement → execution → completion → feedback. Existing delivery behaviour is preserved as the `delivery` (instant) category. Approved defaults for the Phase 2 questions:
+  - Q1 v1 categories: Delivery (instant, pickup + drop) plus Electrician, Plumber, Carpenter and General help (quote, single work site). Construction/multi-partner projects later.
+  - Q2 Identity KYC/approval stays account-wide and one-time; skills and experience are shown as *self-declared*; certificate verification later.
+  - Q3 Errand/purchase-on-behalf is not in v1 until its money flow is decided.
+  - Q4 Custom requirements go to the `general_help` category; only Partners who add that service receive them.
+  - Q5 Customers can browse and invite only matched (qualified) Partners.
+  - Q6 Quote availability = per-service "accepting new work" toggle + working hours text; no live GPS. Delivery keeps online/offline with live location.
+  - Q7 Quote capacity is set per service profile, default 3, maximum 10.
+  - Q8 Open quote requests last 7 days (or until the preferred start); agreement window after selection 72 hours (`QUOTE_REQUEST_DAYS`, `QUOTE_AGREEMENT_HOURS`).
+  - Q9 At most 10 live responses per request (auto-match cap counts only pending/interested/standby/accepted).
+  - Q10 Price limits per category: Delivery 10–50,000; quote categories 50–5,000,000 INR.
+  - Q11 No automatic completion; the Customer confirms or reports an issue (rework loop); either party can report a problem.
+  - Q12 No dispute mediation in v1; "Report a problem" creates a record reviewed in the Admin console.
+  - Q13 Chat retention: kept (no deletion endpoint); a formal retention period is still open.
+  - Q14 Ratings are Customer → Partner only, once per completed request, no edits.
+  - Q15 Releasing/withdrawing/cancelling after terms are agreed (status `confirmed`) requires a reason, recorded on the timeline; no fees.
+  - Additional implementation choices: quote selection keeps other interested Partners on *standby* until agreement; agreement versions are numbered per request and accepting requires the exact pending version; there is no in-place requirement edit (cancel and re-create before connection; amend terms after agreement); existing Partners were given a Delivery service profile (radius 50 km) by migration 009, and delivery matching now requires an active Delivery profile.
+- Options considered: separate tables per service vs generalizing the existing request tables (generalized, names kept); first-accept-wins for all vs quote/compare for skilled work (both, per category); AI ranking vs rule-based (rule-based).
+- User-approved choice: User approved the Phase 1 audit direction and selected "Haan, defaults theek" for Q1–Q15 and "Sab kuch bina ruke" (implement all tasks without stopping) on 2026-12-25.
+- Date: 2026-12-25
+- Documents/tasks affected: the nine multi-service documents listed in `README.md`, `01`, `02`, `06`, `11`, `backend/migrations/009_multi_service_connection.sql`, `schema.sql`, catalog/service-request/review services and routes, frontend service pages, `tests/test_service_requests.py`.
+
+Still open from this direction: certificate/skill verification, on-hold state and milestones for long projects, multi-partner requests, request attachments and partner portfolio uploads, Partner → Customer ratings, chat retention period, dispute mediation, cancellation fees, payments.
+
+### Partner-created services and dynamic matching (2026-12-25, supersedes the seeded catalogue)
+- Decision: Services are **created by Partners**, not predefined by Admin. The seeded catalogue from migration 009 (`service_categories`/`service_skills`: delivery, electrician, plumber, carpenter, general_help) is retired from every customer- and partner-facing flow. Approved rules:
+  - **One service per Partner account.** A Partner account can create and offer exactly one service (name, description, mode, experience, pricing information, service area, availability). Different Partners may offer the same type of service. A Partner manages only their own service.
+  - **Admin approval per service.** A new service is `pending` until an active Admin approves it; Admin can reject (reason required) or suspend an approved service. Only approved services of KYC-approved, active Partners are matchable. Review decisions are append-only.
+  - **D4 editing:** changing the service name, description or service mode sends the service back to `pending` (not matchable until re-approved). Changing price information, service area or availability does not need re-approval.
+  - **Customer request without category cards:** the Customer describes the work (title, description, pickup-drop or on-site, location, timing, optional budget), submits it, then sees matching eligible Partners.
+  - **Dynamic matching:** approved service + text relevance between the request and the Partner's service name/description/keywords (PostgreSQL full-text search, no AI) + service area + availability + existing approval/eligibility/capacity rules. Never all Partners.
+  - **D1 selection — both options, chosen by the Customer:** (1) send the request to **one** chosen Partner, who accepts or declines; on decline the Customer can choose another; (2) send it to **up to 5** chosen matched Partners, each of whom accepts or declines. The existing price-agreement workflow continues after acceptance.
+  - **D2 broadcast:** for pickup-drop services the Customer may optionally broadcast to nearby eligible online Partners; the first eligible acceptance wins under the existing reservation and locking rules.
+  - **D3:** the three Delivery service rows created by the migration 009 backfill in the development database are deleted, not converted. Partner accounts, profiles, KYC, requests and history are preserved. Deletion requires explicit user confirmation after the dependency report.
+  - **D5:** no new Partner profile or portfolio feature in this version; the existing Partner profile stays unchanged. Customers compare Partners using the existing match information (service name and description, self-declared experience, pricing information, distance, KYC-verified flag, platform reviews and completed-job count).
+- Options considered: Admin catalogue vs Partner-created services; multiple services per account vs one; re-approval on every edit vs only on name/description/mode; converting vs deleting the backfilled rows; a new profile/portfolio page vs existing information.
+- User-approved choice: Decisions D1–D5 and the one-service-per-account rule stated by the user on 2026-12-25.
+- Date: 2026-12-25
+- Documents/tasks affected: `customer_partner_connection_vision.md`, `customer_workflow.md`, `partner_workflow.md`, `matching_system_design.md`, `connection_and_agreement_lifecycle.md`, `database_gap_analysis.md`, `api_design.md`, `ui_ux_workflow.md`, `implementation_roadmap.md` (tasks PS-1…PS-9), migration `010_partner_created_services` (planned).
+
+Confirmations (2026-12-25, user: "delete kar do  D1 b"):
+- **D1 multi-send acceptance rule — option (b):** when a request is sent to several Partners, those who accept are listed (`interested`) and the Customer confirms one before the price agreement starts; the others wait on standby and close when terms are agreed. Requests sent to one Partner are reserved on acceptance; broadcasts keep first-acceptance-wins.
+- **D3 deletion — approved:** migration `010_partner_created_services` deleted `partner_services` ids 1, 2, 3 (Partners 4, 7, 1; no dependent rows) in the development database. No other data was removed.
+- Implementation details chosen: relevance = PostgreSQL full-text search (`english`) over the service name (weight A) and description (weight B) with a small generic-word list (English/Hinglish) removed from requirements; no separate keyword field (Partners put customer words in the description); suspended services can be reinstated by an Admin; Partners can create the service before KYC approval but matching needs both approvals; the retired catalogue tables are kept inactive (non-destructive).
+
 ## Decision discipline
 For each decision, record:
 - Decision:

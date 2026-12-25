@@ -40,6 +40,29 @@ const DECISION_OPTIONS: DecisionOption[] = [
   },
 ]
 
+const ReviewStepStyles = {
+  done: {
+    box: 'border-emerald-200 bg-emerald-50',
+    badge: 'bg-emerald-700 text-white',
+    title: 'text-emerald-950',
+    description: 'text-emerald-800',
+  },
+  current: {
+    box: 'border-indigo-300 bg-indigo-50',
+    badge: 'bg-indigo-700 text-white',
+    title: 'text-indigo-950',
+    description: 'text-indigo-800',
+  },
+  upcoming: {
+    box: 'border-slate-200 bg-white',
+    badge: 'bg-slate-100 text-slate-500',
+    title: 'text-slate-700',
+    description: 'text-slate-500',
+  },
+} as const
+
+type ReviewStepState = keyof typeof ReviewStepStyles
+
 interface AdminReviewPanelProps {
   application: AdminPartnerApplication
   onUpdated: (application: AdminPartnerApplication) => void
@@ -60,6 +83,24 @@ function AdminReviewPanel({
   const visibleOptions = DECISION_OPTIONS.filter((option) =>
     decisionTargets.includes(option.value),
   )
+  const reviewStarted = ['under_review', 'approved', 'rejected', 'resubmission_required'].includes(
+    currentStatus,
+  )
+  const decisionRecorded = ['approved', 'rejected', 'resubmission_required'].includes(currentStatus)
+  const steps: { number: number; title: string; description: string; state: ReviewStepState }[] = [
+    {
+      number: 1,
+      title: 'Start review',
+      description: 'Move the submitted application to Under review.',
+      state: reviewStarted ? 'done' : currentStatus === 'submitted' ? 'current' : 'upcoming',
+    },
+    {
+      number: 2,
+      title: 'Record decision',
+      description: 'Approve, reject, or request a resubmission.',
+      state: decisionRecorded ? 'done' : currentStatus === 'under_review' ? 'current' : 'upcoming',
+    },
+  ]
 
   const [action, setAction] = useState<DecisionAction | ''>('')
   const [reason, setReason] = useState('')
@@ -206,11 +247,42 @@ function AdminReviewPanel({
         </div>
       )}
 
+      <ol aria-label="Review steps" className="mt-4 grid gap-2 sm:grid-cols-2">
+        {steps.map((step) => {
+          const style = ReviewStepStyles[step.state]
+          return (
+            <li
+              key={step.number}
+              aria-current={step.state === 'current' ? 'step' : undefined}
+              className={`flex gap-3 rounded-2xl border p-3 ${style.box}`}
+            >
+              <span
+                aria-hidden="true"
+                className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold ${style.badge}`}
+              >
+                {step.state === 'done' ? '✓' : step.number}
+              </span>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className={`text-sm font-semibold ${style.title}`}>{step.title}</p>
+                  <span className={`text-[10px] font-bold uppercase tracking-wide ${style.description}`}>
+                    {step.state === 'done' ? 'Done' : step.state === 'current' ? 'Current' : 'Upcoming'}
+                  </span>
+                </div>
+                <p className={`mt-0.5 text-xs leading-5 ${style.description}`}>{step.description}</p>
+              </div>
+            </li>
+          )
+        })}
+      </ol>
+
       {canStartReview && (
         <div className="mt-4 rounded-2xl border border-sky-200 bg-sky-50 p-4">
-          <p className="text-sm leading-6 text-sky-900">
+          <p className="text-xs font-semibold uppercase tracking-wide text-sky-700">Step 1 of 2</p>
+          <p className="mt-1 text-sm font-semibold text-sky-950">Start review</p>
+          <p className="mt-1 text-sm leading-6 text-sky-900">
             This application is submitted and waiting for review. Start the review before recording
-            a decision.
+            a decision; decision options unlock at step 2.
           </p>
           <button
             type="button"
@@ -232,6 +304,12 @@ function AdminReviewPanel({
 
       {decisionTargets.length > 0 && (
         <form onSubmit={handleDecisionSubmit} noValidate className="mt-5 space-y-5">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-indigo-700">
+              Step 2 of 2
+            </p>
+            <h3 className="mt-0.5 text-sm font-semibold text-slate-900">Record decision</h3>
+          </div>
           <fieldset disabled={submitting}>
             <legend className="text-sm font-semibold text-slate-800">Decision</legend>
             <p className="mt-1 text-xs leading-5 text-slate-500">

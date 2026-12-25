@@ -4,9 +4,10 @@ from io import BytesIO
 
 from flask import Blueprint, current_app, g, jsonify, request, send_file
 
-from app.services import admin_service
+from app.services import admin_service, catalog_service, review_service
 from app.services.admin_service import AdminError
 from app.services.authorization import ADMIN_SESSION_COOKIE, AuthError
+from app.services.delivery_common import DeliveryError
 from app.services.partner_kyc_service import PartnerKycError
 from app.utils.route_guards import require_admin
 
@@ -95,6 +96,18 @@ def list_partner_applications():
     return jsonify(payload)
 
 
+@admin_bp.get("/partner-applications/summary")
+@require_admin
+def get_partner_application_summary():
+    try:
+        payload = admin_service.get_partner_application_summary(
+            search=request.args.get("search"),
+        )
+    except AdminError as exc:
+        return _error(exc.code, exc.status)
+    return jsonify(payload)
+
+
 @admin_bp.get("/partner-applications/<int:user_id>")
 @require_admin
 def get_partner_application(user_id: int):
@@ -153,5 +166,60 @@ def review_partner_application(user_id: int):
             request.get_json(silent=True),
         )
     except (AdminError, PartnerKycError) as exc:
+        return _error(exc.code, exc.status)
+    return jsonify(result)
+
+
+@admin_bp.get("/reports")
+@require_admin
+def list_problem_reports():
+    try:
+        result = review_service.list_reports(
+            request.args.get("status"), request.args.get("limit"), request.args.get("offset")
+        )
+    except DeliveryError as exc:
+        return _error(exc.code, exc.status)
+    return jsonify(result)
+
+
+@admin_bp.post("/reports/<int:report_id>/review")
+@require_admin
+def review_problem_report(report_id: int):
+    try:
+        result = review_service.review_report(g.admin.admin_user_id, report_id, request.get_json(silent=True))
+    except DeliveryError as exc:
+        return _error(exc.code, exc.status)
+    return jsonify(result)
+
+
+# ---- Partner-created services: Admin approval
+@admin_bp.get("/services")
+@require_admin
+def list_partner_services():
+    try:
+        result = catalog_service.admin_list_services(
+            request.args.get("status"), request.args.get("q"), request.args.get("limit"), request.args.get("offset")
+        )
+    except DeliveryError as exc:
+        return _error(exc.code, exc.status)
+    return jsonify(result)
+
+
+@admin_bp.get("/services/<int:service_id>")
+@require_admin
+def get_partner_service(service_id: int):
+    try:
+        result = catalog_service.admin_get_service(service_id)
+    except DeliveryError as exc:
+        return _error(exc.code, exc.status)
+    return jsonify(result)
+
+
+@admin_bp.post("/services/<int:service_id>/review")
+@require_admin
+def review_partner_service(service_id: int):
+    try:
+        result = catalog_service.admin_review_service(g.admin.admin_user_id, service_id, request.get_json(silent=True))
+    except DeliveryError as exc:
         return _error(exc.code, exc.status)
     return jsonify(result)

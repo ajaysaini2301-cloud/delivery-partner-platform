@@ -167,6 +167,8 @@ export function partnerErrorMessage(code: string): string {
       return 'The KYC document file is currently unavailable.'
     case 'profile_photo_not_found':
       return 'The profile photo is not available. Upload a new photo.'
+    case 'partner_approval_required':
+      return 'Partner operations unlock after admin approval of your KYC application and switching your active role to Delivery Partner.'
     case 'invalid_kyc_transition':
       return 'That KYC status change is not allowed right now.'
     case 'server_configuration_error':

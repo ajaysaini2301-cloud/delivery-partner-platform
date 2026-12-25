@@ -4,6 +4,8 @@
 This documentation is the product and engineering source of truth for the Delivery Partner Platform. Development must follow these documents and the staged task roadmap.
 
 ## MVP boundary
+> Updated 2026-12-25: the product is now a **Partner marketplace with Partner-created services** (one service per Partner account, Admin-approved; Customers describe their work and are matched dynamically). See `customer_partner_connection_vision.md`; the boundary below describes the original delivery MVP, which remains supported as pickup-drop services.
+
 - Roles: Customer and Delivery Partner.
 - Seller/shop/product sourcing integrations are out of scope for MVP.
 - Customer and Partner coordinate product/shop/pickup details directly.
@@ -24,6 +26,14 @@ This documentation is the product and engineering source of truth for the Delive
 | `09-open-decisions.md` | Decisions that must not be silently guessed |
 | `10-architecture-gap-report.md` | Audited repository baseline, gaps and staged implementation plan |
 | `11-frontend-architecture.md` | Frontend pages, routing, API integration and UI quality rules |
+| `customer_partner_connection_vision.md` | **Multi-service direction (2026-12-25)** — entry point for the Customer–Partner connection model |
+| `customer_workflow.md` / `partner_workflow.md` | Role journeys for instant (delivery) and quote (skilled service) work |
+| `matching_system_design.md` | Rule-based, explainable capability matching |
+| `connection_and_agreement_lifecycle.md` | Request/response/agreement state machines and business rules |
+| `database_gap_analysis.md` | Gap analysis and migration 009 schema changes |
+| `api_design.md` | New and changed API contracts |
+| `ui_ux_workflow.md` | Pages, components and status-based actions |
+| `implementation_roadmap.md` | Multi-service task list, acceptance criteria and status |
 
 ## Working rules
 1. Read the relevant documentation before starting a task.

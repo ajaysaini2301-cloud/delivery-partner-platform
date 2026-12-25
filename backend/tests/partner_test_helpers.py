@@ -17,12 +17,15 @@ from app.services import (
     auth_service,
     authorization,
     availability_service,
+    catalog_service,
     delivery_service,
     login_throttle,
     message_service,
     otp_service,
     partner_kyc_service,
     partner_profile_service,
+    review_service,
+    service_request_service,
 )
 from app.services.authorization import SESSION_COOKIE, token_hash
 
@@ -108,7 +111,10 @@ def patch_database(monkeypatch, connection) -> DbAdapter:
         partner_profile_service,
         partner_kyc_service,
         availability_service,
+        catalog_service,
         delivery_service,
+        service_request_service,
+        review_service,
         message_service,
         login_throttle,
         otp_service,

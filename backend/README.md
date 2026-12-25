@@ -51,7 +51,7 @@ SMS delivery is an adapter interface only because no SMS provider has been selec
 
 `DEV_MODE` defaults to `false`. For local-only terminal OTPs, set `DEV_MODE=true` and both `FLASK_ENV=development` and `APP_ENV=development`. When enabled, real provider delivery is skipped and generated codes are printed only by the backend process; they are never returned to the frontend/API. The flag is ignored unless all three conditions match, so production settings cannot enable this path. Never set `DEV_MODE=true` in production.
 
-The active role is account-wide (`users.active_role`) and must be one of the account's assigned roles; switching a role updates it for every session of that account. Verified customer registrations start with `active_role=customer`. Partner-only registrations keep `active_role` empty until KYC approval, but an active account with an assigned `partner` role can access the Partner onboarding workspace to complete its profile and KYC. Switching the active role to `partner` remains blocked with `403 partner_approval_required` until the KYC application is approved. Approval never switches the active role automatically and does not represent delivery availability or Online status.
+The active role is account-wide (`users.active_role`) and must be one of the account's assigned roles; switching a role updates it for every session of that account. Verified customer registrations start with `active_role=customer`. Partner-only registrations keep `active_role` empty until KYC approval, but an active account with an assigned `partner` role can access the Partner onboarding workspace to complete its profile and KYC. Switching the active role to `partner` remains blocked with `403 partner_approval_required` until the KYC application is approved. Approval never switches the active role automatically and does not represent delivery availability or Online status. An authenticated active account with active role `customer` can add the assigned `partner` role via `POST /api/auth/add-partner-role`; this is idempotent, keeps `active_role=customer`, and does not create a profile or approval. Partner onboarding uses the existing profile/KYC flow, and approval is still required before switching the active role.
 
 ## Admin authentication and provisioning
 
@@ -124,6 +124,7 @@ All routes below require an active Admin session (`@require_admin`). Missing/exp
 | Method | Path | Purpose |
 |---|---|---|
 | `GET` | `/api/admin/partner-applications` | List, filter, search and paginate Partner applications |
+| `GET` | `/api/admin/partner-applications/summary` | Per-status application counts (optional `search` filter) |
 | `GET` | `/api/admin/partner-applications/<user_id>` | Detail, current KYC document metadata, review history and allowed actions |
 | `GET` | `/api/admin/partner-applications/<user_id>/photo` | Fetch the private profile photo inline |
 | `GET` | `/api/admin/partner-applications/<user_id>/documents/<document_id>/file` | Download a private KYC document with attachment headers |
@@ -133,6 +134,7 @@ List rules:
 
 - Query parameters: optional `status` (one of the KYC statuses), `search` (max 100 characters; case-insensitive substring over full name, email and mobile, or exact user ID), `limit` (1–50, default 20) and `offset` (0–1,000,000, default 0). Invalid filters return `400 invalid_filter`; invalid pagination returns `400 invalid_pagination`.
 - Response: `{"items": [...], "pagination": {"total", "limit", "offset", "has_more"}, "filters": {"status", "search"}}`. Items include applicant contact summary, city/state, KYC and approval statuses, submission/update timestamps and `has_profile_photo`. Ordering is most recently submitted first, then most recently updated. Storage keys are never returned.
+- Summary endpoint accepts optional `search` using the same validation; invalid search returns `400 invalid_filter`. Response: `{"status_counts": {...all KYC statuses...}, "total", "search"}` with zero counts included for every status.
 
 Detail and file rules:
 
@@ -169,6 +171,15 @@ The React app exposes a separate Admin console whose session check and routes ar
 - `/admin/applications/:partnerId` — application summary, partner profile and private photo preview, current KYC documents with authenticated preview modal and download, append-only review history, and review actions (start review; approve, reject, or request resubmission with reason, required document checkboxes and final-decision confirmation).
 
 `src/routes/AdminRoute.tsx` checks `GET /api/admin/auth/me` separately from the Customer/Partner session; unauthenticated visitors are redirected to `/admin/login`, inactive Admin accounts see an access-unavailable screen, and network failures show a retry state. `src/layouts/AdminLayout.tsx` handles Admin logout and session-expiry navigation. `src/services/adminService.ts` wraps the Admin auth, list/detail, private file and review APIs and decodes blob error bodies to retain stable API codes. Private photos/documents are loaded as blobs through authenticated requests only; object URLs are revoked when replaced, closed or unmounted, and no private file data or credentials are stored in browser storage. Route guards are navigation-only; every backend Admin endpoint enforces authorization and `no-store` responses.
+
+## Multi-service connection and Partner-created services (migrations 009–010)
+
+Apply `migrations/010_partner_created_services.sql` after 009 (test database first). It replaces the seeded catalogue with Partner-created services (one per Partner account, Admin approval via `/api/admin/services`), deletes the catalogue-based `partner_services` rows created by 009, and lets Customers create requests without a category and send them to one Partner, up to five, or (pickup-drop) broadcast. Restart running API processes after applying it.
+
+
+Apply `migrations/009_multi_service_connection.sql` to the `_test` database first, then to the development database. It adds the service catalog (`service_categories`, `service_skills`), per-category Partner service profiles (`partner_services`, `partner_service_skills`), generalizes `delivery_requests`/`delivery_offers` for quote-based services, adds message threads, versioned `service_agreements`, `service_reviews` and `problem_reports`, and gives every existing Partner a Delivery service profile. Restart running API processes after applying it: older code cannot insert requests once `category_id` is mandatory.
+
+Optional settings: `QUOTE_REQUEST_DAYS` (default 7) and `QUOTE_AGREEMENT_HOURS` (default 72). Contracts, validation rules and error codes are in `docs/.../api_design.md`; business rules in `connection_and_agreement_lifecycle.md`.
 
 ## Tests
 

@@ -244,6 +244,7 @@ function QuoteRequestDetail({ data, reload, lastUpdated, refreshing }: QuoteRequ
         <p className="mt-3 whitespace-pre-wrap text-sm text-slate-700">{data.details}</p>
         <dl className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Field label="Work location" value={data.work_address ?? data.work_locality} />
+          {data.service_name && <Field label="Selected service" value={data.service_name} />}
           <Field label="When" value={describeTiming(data.timing)} />
           <Field label="Budget" value={data.initial_price ? formatMoney(data.initial_price) : 'Open to quotes'} />
           <Field

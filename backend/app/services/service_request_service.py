@@ -61,27 +61,43 @@ def create_quote_request(account: AccountContext, data: dict) -> dict:
     low, high = catalog_service.price_bounds("work_site")
     budget_raw = data.get("budget")
     budget = None if budget_raw in (None, "") else parse_price(budget_raw, minimum=low, maximum=high)
-    send_mode = delivery_service.parse_create_send_mode(data)
-    if send_mode == "broadcast":
-        raise DeliveryError("broadcast_not_available", 409)
+    service_key = catalog_service.parse_service_key(data.get("service_key"))
+    if service_key is not None:
+        if data.get("assignment_mode") not in (None, "") or data.get("partner_ids") not in (None, []):
+            raise DeliveryError("service_auto_send_only", 409)
+        send_mode = None
+    else:
+        send_mode = delivery_service.parse_create_send_mode(data)
+        if send_mode == "broadcast":
+            raise DeliveryError("broadcast_not_available", 409)
     radius = catalog_service.parse_radius(data.get("radius_km"))
 
     with get_db_connection() as conn:
         with conn.transaction():
             delivery_service.sweep(conn)
             delivery_service.lock_customer_and_check_limit(conn, account.user_id)
+            selected = None
+            if service_key is not None:
+                selected = catalog_service.resolve_selected_service(conn, service_key, "on_site")
             request_id = conn.execute(
                 """INSERT INTO delivery_requests
                        (customer_id, engagement_mode, location_model, title, details,
                         work_address, work_locality, work_latitude, work_longitude, timing_mode, scheduled_at,
-                        pricing_mode, initial_price, current_price, broadcast_radius_km, expires_at)
-                   VALUES (%s,'quote','work_site',%s,%s,%s,%s,%s,%s,%s,%s,'negotiable',%s,%s,%s,%s)
+                        pricing_mode, initial_price, current_price, broadcast_radius_km, expires_at,
+                        service_key, service_name)
+                   VALUES (%s,'quote','work_site',%s,%s,%s,%s,%s,%s,%s,%s,'negotiable',%s,%s,%s,%s,%s,%s)
                    RETURNING id""",
                 (account.user_id, title, details, work_address, locality, lat, lon,
-                 timing_mode, scheduled_at, budget, budget, radius, expires_at),
+                 timing_mode, scheduled_at, budget, budget, radius, expires_at,
+                 None if selected is None else selected["service_key"],
+                 None if selected is None else selected["service_name"]),
             ).fetchone()[0]
             record_event(conn, request_id, account.user_id, "request_created", {})
-            if send_mode is not None:
+            if selected is not None:
+                delivery_service.auto_send_service_offers(
+                    conn, account, delivery_service.load(conn, request_id, lock=True)
+                )
+            elif send_mode is not None:
                 delivery_service.send_in_transaction(
                     conn, account, delivery_service.load(conn, request_id, lock=True), send_mode,
                     data.get("partner_ids"), data.get("radius_km"),
@@ -150,7 +166,9 @@ def respond_interest(account: AccountContext, offer_id: int, data: object) -> di
             if offer_status not in ("pending", "interested", "standby"):
                 raise DeliveryError("offer_not_available", 409)
             amount, message = _parse_response(data, request["location_model"])
-            error = catalog_service.eligibility_error(conn, account.user_id, request["location_model"])
+            error = catalog_service.eligibility_error(
+                conn, account.user_id, request["location_model"], request["service_key"]
+            )
             if error is not None:
                 raise DeliveryError(error, 409)
             new_status = "interested" if request["status"] == "open" else "standby"
@@ -224,7 +242,9 @@ def reserve_offer(account: AccountContext, offer_id: int, data: object) -> dict:
                 raise DeliveryError("request_no_longer_available", 409)
             amount, message = _parse_response(data, request["location_model"])
             conn.execute("SELECT user_id FROM partner_profiles WHERE user_id = %s FOR UPDATE", (account.user_id,)).fetchone()
-            error = catalog_service.eligibility_error(conn, account.user_id, request["location_model"])
+            error = catalog_service.eligibility_error(
+                conn, account.user_id, request["location_model"], request["service_key"]
+            )
             if error is not None:
                 raise DeliveryError(error, 409)
             _connect(conn, request, account.user_id, amount)
@@ -263,7 +283,9 @@ def select_partner(account: AccountContext, request_id: int, data: object) -> di
             partner_id, _, quote = offer
             # Serialize capacity/availability checks for this Partner across concurrent selections.
             conn.execute("SELECT user_id FROM partner_profiles WHERE user_id = %s FOR UPDATE", (partner_id,)).fetchone()
-            error = catalog_service.eligibility_error(conn, partner_id, request["location_model"])
+            error = catalog_service.eligibility_error(
+                conn, partner_id, request["location_model"], request["service_key"]
+            )
             if error is not None:
                 raise DeliveryError("partner_not_available" if error == "service_not_active" else error, 409)
             _connect(conn, request, partner_id, quote)

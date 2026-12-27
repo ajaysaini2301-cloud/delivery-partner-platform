@@ -2,8 +2,10 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { getApiError } from '../../api'
+import ServiceSearchSelect from '../../components/customer/ServiceSearchSelect'
 import LocationPickerField from '../../components/maps/LocationPickerField'
 import { customerService } from '../../services/deliveryService'
+import type { ServiceSearchItem } from '../../types/catalog'
 import type { CreateQuoteRequestInput } from '../../types/delivery'
 import { deliveryErrorMessage } from '../../utils/deliveryPresentation'
 
@@ -13,11 +15,12 @@ const label = 'block text-sm font-semibold text-slate-700'
 const card = 'rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_10px_rgba(15,23,42,0.04)]'
 
 /**
- * The Customer describes the work in their own words (no service catalogue). After submitting,
- * the request page shows Partners whose Admin-approved service matches, and how to send it.
+ * The Customer can search services by requirement and pick one (auto-sent to all eligible
+ * Partners offering it), or describe the work and choose matching Partners manually after submitting.
  */
 function NewRequestPage() {
   const navigate = useNavigate()
+  const [selectedService, setSelectedService] = useState<ServiceSearchItem | null>(null)
   const [title, setTitle] = useState('')
   const [details, setDetails] = useState('')
   const [address, setAddress] = useState('')
@@ -54,6 +57,7 @@ function NewRequestPage() {
     }
     if (timingMode === 'scheduled') body.scheduled_at = new Date(scheduledAt).toISOString()
     if (budget.trim()) body.budget = budget.trim()
+    if (selectedService) body.service_key = selectedService.service_key
     try {
       const created = await customerService.createRequest(body)
       navigate(`/customer/requests/${created.id}`)
@@ -70,7 +74,8 @@ function NewRequestPage() {
         <p className="text-xs font-bold uppercase tracking-[0.12em] text-[#F25C05]">New request</p>
         <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">Tell us what you need done</h1>
         <p className="mt-1 text-sm text-slate-600">
-          Describe the work in your own words. Next you will see partners whose approved service matches it, and choose who to send it to.
+          Search for a service to send your request automatically to eligible partners, or describe the work
+          in your own words and choose who to send it to.
         </p>
       </header>
 
@@ -90,6 +95,14 @@ function NewRequestPage() {
         </Link>
       </div>
 
+      <ServiceSearchSelect
+        serviceMode="on_site"
+        selected={selectedService}
+        onSelect={setSelectedService}
+        point={point}
+        locationLabel="work address"
+      />
+
       <section className={card}>
         <h2 className="text-base font-extrabold text-slate-900">The work</h2>
         <div className="mt-3 space-y-3">
@@ -108,7 +121,9 @@ function NewRequestPage() {
               placeholder="What needs to be done, what you already have, size or quantity, access or timing notes."
             />
             <span className="mt-1 block text-xs font-normal text-slate-500">
-              Partners are matched using the words you write here, so mention the kind of work (for example: wiring, tap, painting, AC).
+              {selectedService
+                ? `Your request will be sent automatically to all available eligible partners offering ${selectedService.service_name}. These words still help you and partners agree on the exact work.`
+                : 'Partners are matched using the words you write here, so mention the kind of work (for example: wiring, tap, painting, AC).'}
             </span>
           </label>
         </div>
@@ -162,7 +177,7 @@ function NewRequestPage() {
         disabled={!canSubmit || submitting}
         className="rounded-xl bg-[#F25C05] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#DC5200] focus:outline-none focus:ring-4 focus:ring-[#F25C05]/20 disabled:cursor-not-allowed disabled:opacity-60"
       >
-        {submitting ? 'Creating…' : 'Continue to matching partners'}
+        {submitting ? 'Creating…' : selectedService ? 'Create request & auto-send' : 'Continue to matching partners'}
       </button>
     </form>
   )

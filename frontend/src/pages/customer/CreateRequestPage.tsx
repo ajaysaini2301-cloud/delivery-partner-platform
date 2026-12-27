@@ -4,10 +4,12 @@ import { useNavigate } from 'react-router-dom'
 import { getApiError } from '../../api'
 import { CustomerIcon } from '../../components/customer/CustomerIcons'
 import type { CustomerIconName } from '../../components/customer/CustomerIcons'
+import ServiceSearchSelect from '../../components/customer/ServiceSearchSelect'
 import DeliveryMap from '../../components/maps/DeliveryMap'
 import LocationPickerField from '../../components/maps/LocationPickerField'
 import type { LocationPickerSelection } from '../../components/maps/LocationPickerField'
 import { customerService } from '../../services/deliveryService'
+import type { ServiceSearchItem } from '../../types/catalog'
 import type { CreateRequestInput, PricingMode, TimingMode } from '../../types/delivery'
 import { deliveryErrorMessage } from '../../utils/deliveryPresentation'
 import { googleMapsConfigured, googleMapsErrorMessage, reverseGeocode } from '../../utils/googleMaps'
@@ -62,6 +64,7 @@ function CreateRequestPage() {
   const pickupGeocodeSequence = useRef(0)
   const dropGeocodeSequence = useRef(0)
 
+  const [selectedService, setSelectedService] = useState<ServiceSearchItem | null>(null)
   const [description, setDescription] = useState('')
   const [notes, setNotes] = useState('')
   const [pickupAddress, setPickupAddress] = useState('')
@@ -260,6 +263,7 @@ function CreateRequestPage() {
     }
     if (timingMode === 'within') input.within_minutes = Number(withinMinutes)
     if (timingMode === 'scheduled') input.scheduled_at = new Date(scheduledAt).toISOString()
+    if (selectedService) input.service_key = selectedService.service_key
     setSubmitting(true)
     try {
       const created = await customerService.createRequest(input)
@@ -282,6 +286,10 @@ function CreateRequestPage() {
     latitude: numberInRange(dropLatitude, -90, 90),
     longitude: numberInRange(dropLongitude, -180, 180),
   }
+  const pickupSearchPoint =
+    pickupMapPoint.latitude !== null && pickupMapPoint.longitude !== null
+      ? { latitude: pickupMapPoint.latitude, longitude: pickupMapPoint.longitude }
+      : null
 
   const cardClass =
     'rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_10px_rgba(15,23,42,0.04)] sm:p-6'
@@ -484,10 +492,19 @@ function CreateRequestPage() {
         </div>
       </fieldset>
 
+      <ServiceSearchSelect
+        serviceMode="pickup_drop"
+        selected={selectedService}
+        onSelect={setSelectedService}
+        point={pickupSearchPoint}
+        locationLabel="pickup location"
+        eyebrow="Step 2 · Find a service (optional)"
+      />
+
       <fieldset className={cardClass}>
         <legend className="sr-only">Timing and price</legend>
         <SectionHeading
-          step="2"
+          step="3"
           icon="clock"
           title="Timing & price"
           subtitle="Choose when the delivery is needed and the charge you want to offer."
@@ -560,15 +577,16 @@ function CreateRequestPage() {
 
       <div className="flex flex-col-reverse items-stretch gap-3 rounded-2xl border border-orange-100 bg-[#FFF8F1] p-4 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-xs leading-5 text-slate-600">
-          After you create the request you will see partners whose approved pickup &amp; drop service matches it, and choose
-          who to send it to.
+          {selectedService
+            ? `When you create this request it will be sent automatically to all available eligible partners offering ${selectedService.service_name}.`
+            : 'After you create the request you will see partners whose approved pickup & drop service matches it, and choose who to send it to.'}
         </p>
         <button
           type="submit"
           disabled={submitting}
           className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#F25C05] px-5 py-3 text-sm font-bold text-white shadow-[0_8px_20px_rgba(242,92,5,0.24)] transition hover:bg-[#DC5200] focus:outline-none focus:ring-4 focus:ring-[#F25C05]/20 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {submitting ? 'Creating…' : 'Create request'}
+          {submitting ? 'Creating…' : selectedService ? 'Create request & auto-send' : 'Create request'}
           {!submitting && <CustomerIcon name="arrow-right" className="h-4 w-4" />}
         </button>
       </div>

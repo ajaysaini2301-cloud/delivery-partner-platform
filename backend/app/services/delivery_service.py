@@ -54,6 +54,7 @@ REQUEST_COLUMNS = (
     "work_address, work_locality, work_latitude, work_longitude, "
     "timing_mode, within_minutes, scheduled_at, pricing_mode, initial_price, current_price, "
     "agreed_price, last_proposed_by, negotiation_rounds, assignment_mode, broadcast_radius_km, "
+    "service_key, service_name, "
     "status, expires_at, "
     "reserved_at, reservation_expires_at, confirmed_at, picked_up_at, started_at, completion_submitted_at, "
     "completion_note, completed_at, cancelled_at, "
@@ -210,7 +211,8 @@ def _allowed_actions(request: dict, role: str, ctx: dict | None = None) -> list[
         if status == "open":
             if ctx.get("can_send_more"):
                 actions.append("send_to_partners")
-            if request["location_model"] == "route" and request["assignment_mode"] in (None, "open"):
+            if (request["location_model"] == "route" and request["assignment_mode"] in (None, "open")
+                    and request["service_key"] is None):
                 actions.append("broadcast")
             if ctx.get("has_interested"):
                 actions.append("select_partner")
@@ -257,6 +259,8 @@ def _timing(request: dict) -> dict:
 
 def send_limits(request: dict, live: int) -> dict:
     """How many more chosen Partners the Customer may send to (D1: one at a time, or up to five)."""
+    if request["service_key"] is not None:
+        return {"mode": "service", "live": live, "max": None, "remaining": 0}
     assignment = request["assignment_mode"]
     if assignment == "single":
         return {"mode": "single", "live": live, "max": 1, "remaining": max(0, 1 - live)}
@@ -327,6 +331,8 @@ def _serialize(conn, request: dict, role: str) -> dict:
         "viewer_role": role,
         "service_mode": service_mode,
         "service_label": catalog_service.SERVICE_MODE_LABELS[service_mode],
+        "service_key": request["service_key"],
+        "service_name": request["service_name"],
         "engagement_mode": request["engagement_mode"],
         "location_model": request["location_model"],
         "title": request["title"],
@@ -401,7 +407,10 @@ def _serialize(conn, request: dict, role: str) -> dict:
         ctx["has_threads"] = any(o["status"] in ("interested", "standby") for o in payload["offers"])
         live = sum(1 for o in payload["offers"] if o["status"] in ("pending", "interested", "standby"))
         payload["send_limits"] = send_limits(request, live)
-        ctx["can_send_more"] = request["assignment_mode"] != "open" and payload["send_limits"]["remaining"] > 0
+        ctx["can_send_more"] = (
+            request["service_key"] is None and request["assignment_mode"] != "open"
+            and payload["send_limits"]["remaining"] > 0
+        )
     payload["allowed_actions"] = _allowed_actions(request, role, ctx)
     if request["status"] == "confirmed":
         payload["action_requirements"] = {
@@ -420,6 +429,7 @@ def _summaries(conn, rows, role: str) -> list[dict]:
         items.append({
             "id": request["id"], "status": request["status"], "viewer_role": role,
             "service_mode": service_mode, "service_label": catalog_service.SERVICE_MODE_LABELS[service_mode],
+            "service_key": request["service_key"], "service_name": request["service_name"],
             "engagement_mode": request["engagement_mode"], "title": request["title"],
             "work_locality": request["work_locality"],
             "product_description": request["product_description"],
@@ -457,7 +467,8 @@ def _status_clause(column_clause: str, params: list, status) -> str:
 
 def _public_details(details: dict) -> dict:
     # Events are visible to both parties; keep only non-sensitive keys.
-    allowed = {"amount", "reason", "offers_sent", "assignment_mode", "role", "note", "version", "rating"}
+    allowed = {"amount", "reason", "offers_sent", "assignment_mode", "role", "note", "version", "rating",
+               "service_name"}
     return {k: v for k, v in (details or {}).items() if k in allowed}
 
 
@@ -538,10 +549,33 @@ def request_point(request: dict) -> tuple[float, float]:
 SEND_MODES = {"single": "single", "multiple": "selected", "broadcast": "open"}
 
 
+def auto_send_service_offers(conn, account: AccountContext, request: dict) -> int:
+    """Send a service-linked request to every currently eligible Partner offering that service."""
+    service_key = request["service_key"]
+    route = request["location_model"] == "route"
+    target = "open" if route else "selected"
+    if request["assignment_mode"] is None:
+        conn.execute("UPDATE delivery_requests SET assignment_mode = %s, updated_at = NOW() WHERE id = %s",
+                     (target, request["id"]))
+        request["assignment_mode"] = target
+    lat, lon = request_point(request)
+    rows = catalog_service.find_matching_partners(
+        conn, location_model=request["location_model"], words=request_words(request), lat=lat, lon=lon,
+        radius_km=request["broadcast_radius_km"], limit=None, exclude_customer_id=account.user_id,
+        exclude_request_id=request["id"], require_relevance=False, service_key=service_key,
+    )
+    sent = sum(1 for row in rows if insert_offer(conn, request, row["partner_id"], "service", row["distance_km"]))
+    record_event(conn, request["id"], account.user_id, "offers_sent",
+                 {"offers_sent": sent, "assignment_mode": target, "service_name": request["service_name"]})
+    return sent
+
+
 def send_in_transaction(conn, account: AccountContext, request: dict, mode, partner_ids, radius_raw) -> int:
     """D1/D2: send to one chosen Partner, up to five chosen Partners, or broadcast (pickup-drop only)."""
     if request["status"] != "open":
         raise DeliveryError("request_not_open", 409)
+    if request["service_key"] is not None:
+        raise DeliveryError("service_auto_send_only", 409)
     if mode not in SEND_MODES:
         raise DeliveryError("invalid_send_mode", 400)
     target = SEND_MODES[mode]
@@ -600,10 +634,11 @@ def match_open_requests_for_partner(conn, partner_id: int, latitude: float, long
     distance = haversine("%(lat)s", "%(lon)s", "r.pickup_latitude", "r.pickup_longitude")
     rows = conn.execute(
         f"""SELECT r.id, r.timing_mode, r.expires_at, r.product_description,
-                   r.initial_price, {distance} AS distance_km
+                   r.initial_price, {distance} AS distance_km, r.service_key
             FROM delivery_requests r
             JOIN partner_services ps ON ps.partner_id = %(partner)s AND ps.service_mode = 'pickup_drop'
                  AND ps.approval_status = 'approved' AND ps.accepting_work AND ps.is_active
+                 AND (r.service_key IS NULL OR r.service_key = ps.service_key)
             WHERE r.location_model = 'route'
               AND r.assignment_mode = 'open'
               AND r.status = 'open'
@@ -623,18 +658,20 @@ def match_open_requests_for_partner(conn, partner_id: int, latitude: float, long
          "live": list(LIVE_RESPONSE_STATUSES)},
     ).fetchall()
     sent = 0
-    for request_id, timing_mode, expires_at, description, price, distance_km in rows:
+    for request_id, timing_mode, expires_at, description, price, distance_km, service_key in rows:
+        source = "service" if service_key is not None else "broadcast"
         inserted = conn.execute(
             """INSERT INTO delivery_offers (request_id, partner_id, source, distance_km, expires_at, partner_service_id)
-               VALUES (%s, %s, 'broadcast', %s, LEAST(%s, NOW() + %s),
+               VALUES (%s, %s, %s, %s, LEAST(%s, NOW() + %s),
                        (SELECT id FROM partner_services WHERE partner_id = %s))
                ON CONFLICT (request_id, partner_id) DO UPDATE SET
-                   status = 'pending', source = 'broadcast',
+                   status = 'pending', source = EXCLUDED.source,
                    distance_km = EXCLUDED.distance_km, expires_at = EXCLUDED.expires_at,
                    responded_at = NULL
                WHERE delivery_offers.status = 'expired'
                RETURNING id""",
-            (request_id, partner_id, round(float(distance_km), 2), expires_at, _offer_ttl(timing_mode), partner_id),
+            (request_id, partner_id, source, round(float(distance_km), 2), expires_at,
+             _offer_ttl(timing_mode), partner_id),
         ).fetchone()
         if inserted is None:
             continue
@@ -679,27 +716,39 @@ def create_request(account: AccountContext, data: object) -> dict:
     if pricing_mode not in ("fixed", "negotiable"):
         raise DeliveryError("invalid_pricing_mode", 400)
     price = parse_price(data.get("price"))
-    send_mode = parse_create_send_mode(data)
+    service_key = catalog_service.parse_service_key(data.get("service_key"))
+    if service_key is not None:
+        if data.get("assignment_mode") not in (None, "") or data.get("partner_ids") not in (None, []):
+            raise DeliveryError("service_auto_send_only", 409)
+        send_mode = None
+    else:
+        send_mode = parse_create_send_mode(data)
     radius = catalog_service.parse_radius(data.get("radius_km"))
 
     with get_db_connection() as conn:
         with conn.transaction():
             sweep(conn)
             lock_customer_and_check_limit(conn, account.user_id)
+            selected = None
+            if service_key is not None:
+                selected = catalog_service.resolve_selected_service(conn, service_key, "pickup_drop")
             request_id = conn.execute(
                 """INSERT INTO delivery_requests
                        (customer_id, engagement_mode, location_model, product_description,
                         product_notes, pickup_address, pickup_latitude,
                         pickup_longitude, drop_address, drop_latitude, drop_longitude, timing_mode,
                         within_minutes, scheduled_at, pricing_mode, initial_price, current_price,
-                        broadcast_radius_km, expires_at)
-                   VALUES (%s,'instant','route',%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
+                        broadcast_radius_km, expires_at, service_key, service_name)
+                   VALUES (%s,'instant','route',%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
                 (account.user_id, description, notes, pickup_address, pickup_lat, pickup_lon,
                  drop_address, drop_lat, drop_lon, timing_mode, within, scheduled_at, pricing_mode, price, price,
-                 radius, expires_at),
+                 radius, expires_at, None if selected is None else selected["service_key"],
+                 None if selected is None else selected["service_name"]),
             ).fetchone()[0]
             record_event(conn, request_id, account.user_id, "request_created", {})
-            if send_mode is not None:
+            if selected is not None:
+                auto_send_service_offers(conn, account, load(conn, request_id, lock=True))
+            elif send_mode is not None:
                 send_in_transaction(conn, account, load(conn, request_id, lock=True), send_mode,
                                     data.get("partner_ids"), data.get("radius_km"))
         return _serialize(conn, load(conn, request_id), "customer")
@@ -783,6 +832,8 @@ def get_matches(account: AccountContext, request_id: int, radius_raw) -> dict:
         rows = catalog_service.find_matching_partners(
             conn, location_model=request["location_model"], words=request_words(request), lat=lat, lon=lon,
             radius_km=radius, exclude_customer_id=account.user_id,
+            require_relevance=False if request["service_key"] is not None else None,
+            service_key=request["service_key"],
         )
         items = catalog_service.match_items(conn, rows)
         statuses = dict(conn.execute(
@@ -880,7 +931,7 @@ OFFER_SELECT = """
            r.status, r.product_description, r.pickup_address, r.drop_address, r.pricing_mode,
            r.initial_price, r.timing_mode, r.within_minutes, r.scheduled_at, u.full_name,
            r.location_model, r.assignment_mode, r.engagement_mode, r.title, r.details, r.work_locality,
-           o.quote_amount, o.message, o.interested_at, r.product_notes
+           o.quote_amount, o.message, o.interested_at, r.product_notes, r.service_key, r.service_name
     FROM delivery_offers o
     JOIN delivery_requests r ON r.id = o.request_id
     JOIN users u ON u.id = r.customer_id
@@ -891,13 +942,14 @@ def partner_offer_items(conn, rows) -> list[dict]:
     items = []
     for (oid, rid, ostatus, source, dist, exp, created, rstatus, desc, pickup, drop, mode, price,
          tmode, within, sched, cname, location_model, assignment, emode, title, details, locality,
-         quote, message, interested, notes) in rows:
+         quote, message, interested, notes, service_key, service_name) in rows:
         service_mode = catalog_service.mode_for(location_model)
         items.append({
             "offer_id": oid, "request_id": rid, "offer_status": ostatus, "source": source,
             "distance_km": None if dist is None else float(dist), "expires_at": iso(exp),
             "created_at": iso(created), "request_status": rstatus,
             "service_mode": service_mode, "service_label": catalog_service.SERVICE_MODE_LABELS[service_mode],
+            "service_key": service_key, "service_name": service_name,
             "engagement_mode": emode, "assignment_mode": assignment,
             # What "Accept" does: reserve immediately (one Partner / broadcast) or tell the
             # Customer you are available so they can confirm one of several Partners.
@@ -986,7 +1038,7 @@ def _accept_instant(account: AccountContext, offer_id: int) -> dict:
                     )
                 lost = True
             else:
-                error = catalog_service.eligibility_error(conn, account.user_id, "route")
+                error = catalog_service.eligibility_error(conn, account.user_id, "route", request["service_key"])
                 if error is not None:
                     raise DeliveryError(error, 409)
                 try:

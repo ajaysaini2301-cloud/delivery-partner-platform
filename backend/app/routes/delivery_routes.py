@@ -9,6 +9,7 @@ from flask import Blueprint, g, jsonify, request
 
 from app.services import (
     availability_service,
+    catalog_service,
     delivery_service,
     message_service,
     review_service,
@@ -75,6 +76,16 @@ def update_location():
 
 
 # ---- Customer
+@customer_bp.get("/services/search")
+@require_customer
+@_respond
+def search_services():
+    return catalog_service.search_services(
+        g.account, request.args.get("q"), request.args.get("service_mode"),
+        request.args.get("latitude"), request.args.get("longitude"), request.args.get("radius_km"),
+    )
+
+
 @customer_bp.get("/partners/nearby")
 @require_customer
 @_respond

@@ -76,6 +76,137 @@ def parse_radius(value, default: float = DEFAULT_RADIUS_KM) -> float:
     return radius
 
 
+def normalize_service_key(value: str) -> str:
+    """Canonical service identity: lowercase, trimmed, single-spaced (matches partner_services.service_key)."""
+    return " ".join(value.lower().split())
+
+
+def parse_service_key(value) -> str | None:
+    """Optional Customer-selected service key from a create-request payload."""
+    if value is None or value == "":
+        return None
+    if isinstance(value, bool) or not isinstance(value, str):
+        raise DeliveryError("invalid_service_key", 400)
+    key = normalize_service_key(value)
+    if not 1 <= len(key) <= 80:
+        raise DeliveryError("invalid_service_key", 400)
+    return key
+
+
+def resolve_selected_service(conn, service_key: str, service_mode: str) -> dict:
+    """Resolve an approved Partner service for request creation; raises if no Partner offers it."""
+    row = conn.execute(
+        """SELECT ps.service_key, ps.service_name, ps.service_mode
+           FROM partner_services ps
+           JOIN partner_profiles p ON p.user_id = ps.partner_id AND p.approval_status = 'approved'
+           JOIN users u ON u.id = ps.partner_id AND u.account_status = 'active'
+           WHERE ps.service_key = %s AND ps.service_mode = %s
+             AND ps.approval_status = 'approved' AND ps.accepting_work AND ps.is_active
+           ORDER BY ps.partner_id ASC
+           LIMIT 1""",
+        (service_key, service_mode),
+    ).fetchone()
+    if row is None:
+        raise DeliveryError("service_not_available", 409)
+    return {"service_key": row[0], "service_name": row[1], "service_mode": row[2]}
+
+
+def parse_optional_point(latitude, longitude) -> tuple[float | None, float | None]:
+    lat = parse_coordinate(latitude, "lat", required=False)
+    lon = parse_coordinate(longitude, "lon", required=False)
+    if (lat is None) != (lon is None):
+        raise DeliveryError("invalid_location", 400)
+    return lat, lon
+
+
+def search_services(account: AccountContext, query, service_mode, latitude=None, longitude=None,
+                    radius_raw=None) -> dict:
+    """Customer search: approved services offered by available eligible Partners, grouped by service.
+
+    Matching uses the requirement words (full-text search + substring) against service name/description;
+    location/availability filters mirror matching so only services with at least one eligible Partner
+    are returned. When coordinates are omitted, distance is not applied.
+    """
+    q = "" if query is None else str(query).strip()[:200]
+    if service_mode in (None, ""):
+        service_mode = None
+    elif service_mode not in SERVICE_MODES:
+        raise DeliveryError("invalid_service_mode", 400)
+    lat, lon = parse_optional_point(latitude, longitude)
+    radius = parse_radius(radius_raw, default=DEFAULT_RADIUS_KM)
+    terms = request_terms(q) if q else []
+    has_ts = bool(terms)
+    words = {"words": terms, "q": q, "mode": service_mode, "lat": lat, "lon": lon, "radius": radius,
+             "customer": account.user_id, "fresh": location_fresh_minutes(),
+             "quote_active": list(QUOTE_ACTIVE_STATUSES), "instant_active": list(ACTIVE_JOB_STATUSES)}
+    if has_ts:
+        words["tsq"] = " | ".join(terms)
+        relevance_sql = "MAX(ts_rank(ps.search_vector, to_tsquery('english', %(tsq)s)))"
+    else:
+        relevance_sql = "0::DOUBLE PRECISION"
+    if q:
+        like_clause = "(ps.service_name ILIKE %(like)s OR ps.description ILIKE %(like)s)"
+        if has_ts:
+            query_filter = f"(ps.search_vector @@ to_tsquery('english', %(tsq)s) OR {like_clause})"
+        else:
+            query_filter = like_clause
+        words["like"] = f"%{q}%"
+    else:
+        query_filter = "TRUE"
+    on_site_distance = haversine("%(lat)s", "%(lon)s", "ps.base_latitude", "ps.base_longitude")
+    route_distance = haversine("%(lat)s", "%(lon)s", "a.latitude", "a.longitude")
+    with get_db_connection() as conn:
+        rows = conn.execute(
+            f"""SELECT ps.service_key, ps.service_mode,
+                       (ARRAY_AGG(ps.service_name ORDER BY ps.partner_id))[1] AS service_name,
+                       COUNT(*) AS partner_count,
+                       (ARRAY_AGG(ps.description ORDER BY ps.experience_years DESC NULLS LAST, ps.partner_id))[1]
+                           AS description,
+                       MIN(ps.price_amount) AS min_price_amount,
+                       (ARRAY_AGG(ps.price_unit ORDER BY ps.price_amount NULLS LAST, ps.partner_id))[1] AS price_unit,
+                       {relevance_sql} AS relevance
+                FROM partner_services ps
+                JOIN partner_profiles p ON p.user_id = ps.partner_id AND p.approval_status = 'approved'
+                JOIN users u ON u.id = ps.partner_id AND u.account_status = 'active'
+                LEFT JOIN partner_availability a ON a.user_id = ps.partner_id AND a.status = 'online'
+                     AND a.location_updated_at > NOW() - make_interval(mins => %(fresh)s)
+                WHERE ps.approval_status = 'approved' AND ps.accepting_work AND ps.is_active
+                  AND ps.partner_id <> %(customer)s
+                  AND (%(mode)s::TEXT IS NULL OR ps.service_mode = %(mode)s::TEXT)
+                  AND {query_filter}
+                  AND (
+                      (ps.service_mode = 'on_site'
+                       AND (SELECT COUNT(*) FROM delivery_requests d WHERE d.partner_id = ps.partner_id
+                            AND d.engagement_mode = 'quote' AND d.status = ANY(%(quote_active)s))
+                           < ps.max_concurrent_jobs
+                       AND (%(lat)s::DOUBLE PRECISION IS NULL OR (
+                           ps.base_latitude IS NOT NULL
+                           AND {on_site_distance} <= LEAST(%(radius)s, ps.service_radius_km))))
+                      OR
+                      (ps.service_mode = 'pickup_drop'
+                       AND a.user_id IS NOT NULL
+                       AND NOT EXISTS (SELECT 1 FROM delivery_requests d WHERE d.partner_id = ps.partner_id
+                            AND d.engagement_mode = 'instant' AND d.status = ANY(%(instant_active)s))
+                       AND (%(lat)s::DOUBLE PRECISION IS NULL OR (
+                           {route_distance} <= LEAST(%(radius)s, ps.service_radius_km))))
+                  )
+                GROUP BY ps.service_key, ps.service_mode
+                ORDER BY relevance DESC, partner_count DESC, service_name ASC
+                LIMIT 50""",
+            words,
+        ).fetchall()
+    items = [
+        {
+            "service_key": key, "service_name": name, "service_mode": mode,
+            "service_mode_label": SERVICE_MODE_LABELS[mode], "description": description,
+            "partner_count": count, "price_from": money(amount), "price_unit": unit,
+        }
+        for key, mode, name, count, description, amount, unit, _relevance in rows
+    ]
+    return {"query": q, "service_mode": service_mode,
+            "radius_km": radius if lat is not None else None, "items": items}
+
+
 # Words that appear in almost any requirement and would match unrelated services
 # (English stop words are already removed by the 'english' text-search configuration).
 GENERIC_WORDS = frozenset({
@@ -385,11 +516,11 @@ def active_quote_jobs(conn, partner_id: int) -> int:
     ).fetchone()[0]
 
 
-def eligibility_error(conn, partner_id: int, location_model: str) -> str | None:
+def eligibility_error(conn, partner_id: int, location_model: str, service_key: str | None = None) -> str | None:
     """Re-check a Partner before accepting or being selected; returns an error code or None."""
     row = conn.execute(
         """SELECT p.approval_status, u.account_status, ps.approval_status, ps.accepting_work, ps.service_mode,
-                  ps.max_concurrent_jobs
+                  ps.max_concurrent_jobs, ps.service_key
            FROM partner_profiles p JOIN users u ON u.id = p.user_id
            LEFT JOIN partner_services ps ON ps.partner_id = p.user_id
            WHERE p.user_id = %s""",
@@ -398,6 +529,8 @@ def eligibility_error(conn, partner_id: int, location_model: str) -> str | None:
     if row is None or row[0] != "approved" or row[1] != "active":
         return "partner_not_available"
     if row[2] != "approved" or not row[3] or row[4] != mode_for(location_model):
+        return "service_not_active"
+    if service_key is not None and row[6] != service_key:
         return "service_not_active"
     if location_model == "route":
         online = conn.execute(
@@ -421,7 +554,7 @@ def eligibility_error(conn, partner_id: int, location_model: str) -> str | None:
 def find_matching_partners(conn, *, location_model: str, words: list[str], lat: float, lon: float,
                            radius_km: float, limit: int = MAX_MATCHES, only_ids: list[int] | None = None,
                            exclude_customer_id: int | None = None, exclude_request_id: int | None = None,
-                           require_relevance: bool | None = None) -> list[dict]:
+                           require_relevance: bool | None = None, service_key: str | None = None) -> list[dict]:
     """Eligible Partners whose approved service fits the request, best first.
 
     On-site work: the service must share at least one word (stemmed) with the
@@ -452,6 +585,13 @@ def find_matching_partners(conn, *, location_model: str, words: list[str], lat: 
             AND d.engagement_mode = 'quote' AND d.status = ANY(%(quote_active)s)) < ps.max_concurrent_jobs"""
     )
     relevance_filter = f"AND %(query)s <> '' AND ps.search_vector @@ {tsquery}" if require_relevance else ""
+    limit_clause = "LIMIT %(limit)s" if limit is not None else ""
+    params = {"lat": lat, "lon": lon, "query": query_text, "words": words, "mode": mode_for(location_model),
+              "radius": radius_km, "fresh": location_fresh_minutes(), "instant_active": list(ACTIVE_JOB_STATUSES),
+              "quote_active": list(QUOTE_ACTIVE_STATUSES), "customer": exclude_customer_id, "only": only_ids,
+              "request": exclude_request_id, "service_key": service_key}
+    if limit is not None:
+        params["limit"] = limit
     rows = conn.execute(
         f"""SELECT ps.partner_id, ps.id, u.full_name, {distance} AS distance_km, {relevance} AS relevance,
                    ARRAY(SELECT w FROM unnest(%(words)s::TEXT[]) AS w
@@ -462,6 +602,7 @@ def find_matching_partners(conn, *, location_model: str, words: list[str], lat: 
             {availability_join}
             WHERE ps.approval_status = 'approved' AND ps.accepting_work AND ps.is_active
               AND ps.service_mode = %(mode)s
+              AND (%(service_key)s::TEXT IS NULL OR ps.service_key = %(service_key)s::TEXT)
               AND {point_lat} IS NOT NULL
               AND {distance} <= LEAST(%(radius)s, ps.service_radius_km)
               AND {workload}
@@ -472,11 +613,8 @@ def find_matching_partners(conn, *, location_model: str, words: list[str], lat: 
                     SELECT 1 FROM delivery_offers o WHERE o.request_id = %(request)s::BIGINT
                       AND o.partner_id = ps.partner_id AND o.status <> 'expired'))
             ORDER BY relevance DESC, distance_km ASC, ps.experience_years DESC NULLS LAST, ps.partner_id ASC
-            LIMIT %(limit)s""",
-        {"lat": lat, "lon": lon, "query": query_text, "words": words, "mode": mode_for(location_model),
-         "radius": radius_km, "fresh": location_fresh_minutes(), "instant_active": list(ACTIVE_JOB_STATUSES),
-         "quote_active": list(QUOTE_ACTIVE_STATUSES), "customer": exclude_customer_id, "only": only_ids,
-         "request": exclude_request_id, "limit": limit},
+            {limit_clause}""",
+        params,
     ).fetchall()
     return [{"partner_id": pid, "partner_service_id": sid, "full_name": name, "distance_km": float(dist),
              "relevance": float(rel), "matched_words": list(matched or [])}

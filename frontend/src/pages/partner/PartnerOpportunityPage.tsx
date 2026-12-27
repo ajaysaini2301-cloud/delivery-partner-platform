@@ -86,7 +86,8 @@ function PartnerOpportunityPage() {
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <p className="text-xs font-medium text-slate-500">
-              {data.service_label} · Request #{data.request_id} · from {data.customer_name}
+              {data.service_label}
+              {data.service_name ? ` · ${data.service_name}` : ''} · Request #{data.request_id} · from {data.customer_name}
             </p>
             <h1 className="mt-1 text-xl font-semibold text-slate-900">{data.title}</h1>
           </div>

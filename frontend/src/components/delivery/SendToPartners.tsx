@@ -15,10 +15,13 @@ type SendMode = 'single' | 'multiple' | 'broadcast'
  * Shows Partners whose Admin-approved service matches the request and lets the Customer choose:
  * send to one Partner, send to up to five, or (pickup-drop only) broadcast to nearby online Partners.
  */
-function SendToPartners({ delivery, tone, onSent }: { delivery: DeliveryDetail; tone: DetailTone; onSent: () => void }) {
+function ManualSendToPartners({ delivery, tone, onSent }: { delivery: DeliveryDetail; tone: DetailTone; onSent: () => void }) {
   const ui = TONES[tone]
   const limits = delivery.send_limits
-  const lockedMode = limits?.mode ?? null
+  const lockedMode: SendMode | null =
+    limits?.mode === 'single' || limits?.mode === 'multiple' || limits?.mode === 'broadcast'
+      ? limits.mode
+      : null
   const route = delivery.location_model === 'route'
   const canSendChosen = delivery.allowed_actions.includes('send_to_partners')
   const canBroadcast = delivery.allowed_actions.includes('broadcast')
@@ -178,6 +181,35 @@ function SendToPartners({ delivery, tone, onSent }: { delivery: DeliveryDetail; 
       </button>
     </Card>
   )
+}
+
+function ServiceAutoSendNotice({ delivery, tone }: { delivery: DeliveryDetail; tone: DetailTone }) {
+  const sent = delivery.offers?.length ?? delivery.send_limits?.live ?? 0
+  return (
+    <Card tone={tone} title="Service request auto-sent">
+      <p className="text-sm text-slate-700">
+        Selected service: <strong className="font-bold text-slate-900">{delivery.service_name}</strong>
+      </p>
+      <p className="mt-2 text-sm text-slate-600">
+        This request was sent automatically to every available eligible partner offering this service.
+        {sent > 0
+          ? ` ${sent} partner${sent === 1 ? '' : 's'} received it.`
+          : ' No eligible partner was available at the moment it was created.'}
+      </p>
+      <p className="mt-2 text-sm text-slate-600">
+        {delivery.location_model === 'route'
+          ? 'The first partner to accept will be connected to your request.'
+          : 'Partners who accept will appear in partner replies so you can compare and confirm one.'}
+      </p>
+    </Card>
+  )
+}
+
+function SendToPartners({ delivery, tone, onSent }: { delivery: DeliveryDetail; tone: DetailTone; onSent: () => void }) {
+  if (delivery.service_key) {
+    return <ServiceAutoSendNotice delivery={delivery} tone={tone} />
+  }
+  return <ManualSendToPartners delivery={delivery} tone={tone} onSent={onSent} />
 }
 
 export default SendToPartners

@@ -52,7 +52,7 @@ export interface PartnerCard {
 }
 
 export interface SendLimits {
-  mode: 'single' | 'multiple' | 'broadcast' | null
+  mode: 'single' | 'multiple' | 'broadcast' | 'service' | null
   live: number
   max: number | null
   remaining: number
@@ -63,7 +63,7 @@ export interface DeliveryOfferSummary {
   partner_id: number
   partner_name: string
   status: OfferStatus
-  source: 'selected' | 'broadcast'
+  source: 'selected' | 'broadcast' | 'service'
   distance_km: number | null
   expires_at: string
   quote_amount: string | null
@@ -121,6 +121,8 @@ export interface DeliveryDetail {
   viewer_role: PartyRole
   service_mode: ServiceMode
   service_label: string
+  service_key: string | null
+  service_name: string | null
   engagement_mode: EngagementMode
   location_model: 'route' | 'work_site'
   title: string | null
@@ -179,6 +181,8 @@ export interface DeliverySummary {
   viewer_role: PartyRole
   service_mode: ServiceMode
   service_label: string
+  service_key: string | null
+  service_name: string | null
   engagement_mode: EngagementMode
   title: string | null
   work_locality: string | null
@@ -206,6 +210,8 @@ export interface PartnerOffer {
   request_id: number
   offer_status: string
   source: string
+  service_key: string | null
+  service_name: string | null
   distance_km: number | null
   expires_at: string
   created_at: string
@@ -253,6 +259,7 @@ export interface CreateQuoteRequestInput {
   scheduled_at?: string
   budget?: string
   radius_km?: number
+  service_key?: string
 }
 
 export interface AgreementInput {
@@ -300,6 +307,7 @@ export interface CreateRequestInput {
   assignment_mode?: AssignmentMode
   partner_ids?: number[]
   radius_km?: number
+  service_key?: string
 }
 
 export interface DeliveryOutletContext {

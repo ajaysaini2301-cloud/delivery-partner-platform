@@ -79,6 +79,24 @@ export interface MatchedPartner extends PartnerCard {
   offer_status: string | null
 }
 
+export interface ServiceSearchItem {
+  service_key: string
+  service_name: string
+  service_mode: ServiceMode
+  service_mode_label: string
+  description: string | null
+  partner_count: number
+  price_from: string | null
+  price_unit: PriceUnit | null
+}
+
+export interface ServiceSearchResponse {
+  query: string
+  service_mode: ServiceMode | null
+  radius_km: number | null
+  items: ServiceSearchItem[]
+}
+
 export interface MatchesResponse {
   radius_km: number
   service_mode: ServiceMode

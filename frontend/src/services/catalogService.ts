@@ -1,8 +1,30 @@
 import { api } from '../api'
-import type { MatchesResponse, OwnServiceResponse, PartnerServiceInput } from '../types/catalog'
-import type { DeliveryDetail } from '../types/delivery'
+import type { MatchesResponse, OwnServiceResponse, PartnerServiceInput, ServiceSearchResponse } from '../types/catalog'
+import type { DeliveryDetail, ServiceMode } from '../types/delivery'
 
 const unwrap = <T>(promise: Promise<{ data: T }>) => promise.then(({ data }) => data)
+
+/** Customer: search services by requirement and choose one for auto-sending. */
+export const serviceSearchApi = {
+  search: (params: {
+    q: string
+    service_mode: ServiceMode
+    latitude?: number
+    longitude?: number
+    radius_km?: number
+  }) =>
+    unwrap(
+      api.get<ServiceSearchResponse>('/api/customer/services/search', {
+        params: {
+          q: params.q || undefined,
+          service_mode: params.service_mode,
+          latitude: params.latitude,
+          longitude: params.longitude,
+          radius_km: params.radius_km,
+        },
+      }),
+    ),
+}
 
 /** The Partner's own (single) service. */
 export const partnerServiceApi = {

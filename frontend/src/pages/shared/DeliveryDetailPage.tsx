@@ -468,6 +468,7 @@ function DeliveryDetailPage() {
         <dl className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Field label="Pickup" value={data.pickup_address} />
           <Field label="Drop-off" value={data.drop_address} />
+          {data.service_name && <Field label="Selected service" value={data.service_name} />}
           <Field label="When" value={describeTiming(data.timing)} />
           <Field
             label="Pricing"

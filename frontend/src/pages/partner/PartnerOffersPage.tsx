@@ -20,6 +20,11 @@ const secondary =
   'rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-60'
 
 function acceptHint(offer: PartnerOffer): string {
+  if (offer.source === 'service' && offer.service_name) {
+    return offer.accept_behaviour === 'interest'
+      ? `Service request for ${offer.service_name}, sent to all eligible partners offering it. If you accept, the customer confirms one partner.`
+      : `Service request for ${offer.service_name}, sent to all eligible partners offering it. The first to accept is connected.`
+  }
   if (offer.accept_behaviour === 'interest') return 'Sent to several partners: if you accept, the customer confirms one partner.'
   if (offer.assignment_mode === 'open') return 'Sent to nearby partners: the first to accept is connected.'
   return 'Sent only to you: accepting connects you with the customer.'
@@ -86,7 +91,10 @@ function PartnerOffersPage() {
             <article key={offer.offer_id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <p className="text-xs font-medium text-slate-500">{offer.service_label}</p>
+                  <p className="text-xs font-medium text-slate-500">
+                    {offer.service_label}
+                    {offer.service_name ? ` · ${offer.service_name}` : ''}
+                  </p>
                   <h2 className="font-semibold text-slate-900">{offerTitle(offer)}</h2>
                 </div>
                 <div className="text-right">

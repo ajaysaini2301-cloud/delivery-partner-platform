@@ -12,6 +12,7 @@ Business rules (decision "Partner-created services and dynamic matching", 2026-1
 
 from __future__ import annotations
 
+import datetime
 import json
 import re
 from decimal import Decimal
@@ -19,6 +20,7 @@ from decimal import Decimal
 from app.services.authorization import AccountContext
 from app.services.delivery_common import (
     ACTIVE_JOB_STATUSES,
+    ENGAGED_STATUSES,
     MAX_PRICE,
     MIN_PRICE,
     QUOTE_ACTIVE_STATUSES,
@@ -94,14 +96,18 @@ def parse_service_key(value) -> str | None:
 
 
 def resolve_selected_service(conn, service_key: str, service_mode: str) -> dict:
-    """Resolve an approved Partner service for request creation; raises if no Partner offers it."""
+    """Resolve an approved Partner service for request creation.
+
+    Matches the catalog options: approval/active status decides existence; accepting work
+    and availability are checked later on the Partner selection screen.
+    """
     row = conn.execute(
         """SELECT ps.service_key, ps.service_name, ps.service_mode
            FROM partner_services ps
            JOIN partner_profiles p ON p.user_id = ps.partner_id AND p.approval_status = 'approved'
            JOIN users u ON u.id = ps.partner_id AND u.account_status = 'active'
            WHERE ps.service_key = %s AND ps.service_mode = %s
-             AND ps.approval_status = 'approved' AND ps.accepting_work AND ps.is_active
+             AND ps.approval_status = 'approved' AND ps.is_active
            ORDER BY ps.partner_id ASC
            LIMIT 1""",
         (service_key, service_mode),
@@ -109,6 +115,44 @@ def resolve_selected_service(conn, service_key: str, service_mode: str) -> dict:
     if row is None:
         raise DeliveryError("service_not_available", 409)
     return {"service_key": row[0], "service_name": row[1], "service_mode": row[2]}
+
+
+def service_options(account: AccountContext, service_mode=None) -> dict:
+    """Customer dropdown: every approved service ever added by an approved Partner.
+
+    Not filtered by availability, accepting_work, location or distance; those decide
+    whether a Partner is selectable after the request is posted.
+    """
+    if service_mode in (None, ""):
+        service_mode = None
+    elif service_mode not in SERVICE_MODES:
+        raise DeliveryError("invalid_service_mode", 400)
+    with get_db_connection() as conn:
+        rows = conn.execute(
+            """SELECT ps.service_key, ps.service_mode,
+                      (ARRAY_AGG(ps.service_name ORDER BY ps.partner_id))[1] AS service_name
+               FROM partner_services ps
+               JOIN partner_profiles p ON p.user_id = ps.partner_id AND p.approval_status = 'approved'
+               JOIN users u ON u.id = ps.partner_id AND u.account_status = 'active'
+               WHERE ps.approval_status = 'approved' AND ps.is_active
+                 AND ps.partner_id <> %s
+                 AND (%s::TEXT IS NULL OR ps.service_mode = %s::TEXT)
+               GROUP BY ps.service_key, ps.service_mode
+               ORDER BY service_name ASC, ps.service_mode ASC""",
+            (account.user_id, service_mode, service_mode),
+        ).fetchall()
+    return {
+        "service_mode": service_mode,
+        "items": [
+            {
+                "service_key": key,
+                "service_name": name,
+                "service_mode": mode,
+                "service_mode_label": SERVICE_MODE_LABELS[mode],
+            }
+            for key, mode, name in rows
+        ],
+    }
 
 
 def parse_optional_point(latitude, longitude) -> tuple[float | None, float | None]:
@@ -137,8 +181,7 @@ def search_services(account: AccountContext, query, service_mode, latitude=None,
     terms = request_terms(q) if q else []
     has_ts = bool(terms)
     words = {"words": terms, "q": q, "mode": service_mode, "lat": lat, "lon": lon, "radius": radius,
-             "customer": account.user_id, "fresh": location_fresh_minutes(),
-             "quote_active": list(QUOTE_ACTIVE_STATUSES), "instant_active": list(ACTIVE_JOB_STATUSES)}
+             "customer": account.user_id, "fresh": location_fresh_minutes()}
     if has_ts:
         words["tsq"] = " | ".join(terms)
         relevance_sql = "MAX(ts_rank(ps.search_vector, to_tsquery('english', %(tsq)s)))"
@@ -154,7 +197,17 @@ def search_services(account: AccountContext, query, service_mode, latitude=None,
     else:
         query_filter = "TRUE"
     on_site_distance = haversine("%(lat)s", "%(lon)s", "ps.base_latitude", "ps.base_longitude")
-    route_distance = haversine("%(lat)s", "%(lon)s", "a.latitude", "a.longitude")
+    fresh_lat = (
+        "CASE WHEN a.status = 'online' AND a.location_updated_at > NOW() - make_interval(mins => %(fresh)s) "
+        "THEN a.latitude END"
+    )
+    fresh_lon = (
+        "CASE WHEN a.status = 'online' AND a.location_updated_at > NOW() - make_interval(mins => %(fresh)s) "
+        "THEN a.longitude END"
+    )
+    route_distance = haversine(
+        "%(lat)s", "%(lon)s", f"COALESCE({fresh_lat}, ps.base_latitude)", f"COALESCE({fresh_lon}, ps.base_longitude)"
+    )
     with get_db_connection() as conn:
         rows = conn.execute(
             f"""SELECT ps.service_key, ps.service_mode,
@@ -168,27 +221,22 @@ def search_services(account: AccountContext, query, service_mode, latitude=None,
                 FROM partner_services ps
                 JOIN partner_profiles p ON p.user_id = ps.partner_id AND p.approval_status = 'approved'
                 JOIN users u ON u.id = ps.partner_id AND u.account_status = 'active'
-                LEFT JOIN partner_availability a ON a.user_id = ps.partner_id AND a.status = 'online'
-                     AND a.location_updated_at > NOW() - make_interval(mins => %(fresh)s)
+                LEFT JOIN partner_availability a ON a.user_id = ps.partner_id
                 WHERE ps.approval_status = 'approved' AND ps.accepting_work AND ps.is_active
                   AND ps.partner_id <> %(customer)s
                   AND (%(mode)s::TEXT IS NULL OR ps.service_mode = %(mode)s::TEXT)
                   AND {query_filter}
                   AND (
                       (ps.service_mode = 'on_site'
-                       AND (SELECT COUNT(*) FROM delivery_requests d WHERE d.partner_id = ps.partner_id
-                            AND d.engagement_mode = 'quote' AND d.status = ANY(%(quote_active)s))
-                           < ps.max_concurrent_jobs
                        AND (%(lat)s::DOUBLE PRECISION IS NULL OR (
                            ps.base_latitude IS NOT NULL
                            AND {on_site_distance} <= LEAST(%(radius)s, ps.service_radius_km))))
                       OR
                       (ps.service_mode = 'pickup_drop'
-                       AND a.user_id IS NOT NULL
-                       AND NOT EXISTS (SELECT 1 FROM delivery_requests d WHERE d.partner_id = ps.partner_id
-                            AND d.engagement_mode = 'instant' AND d.status = ANY(%(instant_active)s))
                        AND (%(lat)s::DOUBLE PRECISION IS NULL OR (
-                           {route_distance} <= LEAST(%(radius)s, ps.service_radius_km))))
+                           COALESCE({fresh_lat}, ps.base_latitude) IS NOT NULL
+                           AND COALESCE({fresh_lon}, ps.base_longitude) IS NOT NULL
+                           AND {route_distance} <= LEAST(%(radius)s, ps.service_radius_km))))
                   )
                 GROUP BY ps.service_key, ps.service_mode
                 ORDER BY relevance DESC, partner_count DESC, service_name ASC
@@ -233,7 +281,8 @@ def request_terms(*texts: str | None) -> list[str]:
 # --------------------------------------------------------------------------- partner: own service
 SERVICE_COLUMNS = (
     "id, partner_id, service_name, description, service_mode, experience_years, price_amount, price_unit, "
-    "service_radius_km, base_address, base_latitude, base_longitude, working_hours, max_concurrent_jobs, "
+    "service_radius_km, base_address, base_latitude, base_longitude, working_hours, working_days, "
+    "start_time, end_time, max_concurrent_jobs, "
     "accepting_work, capabilities, approval_status, submitted_at, reviewed_at, review_reason, updated_at"
 )
 _SERVICE_NAMES = [c.strip() for c in SERVICE_COLUMNS.split(",")]
@@ -251,6 +300,9 @@ def service_payload(service: dict) -> dict:
         "price_unit": service["price_unit"], "service_radius_km": service["service_radius_km"],
         "base_address": service["base_address"], "base_latitude": service["base_latitude"],
         "base_longitude": service["base_longitude"], "working_hours": service["working_hours"],
+        "working_days": service["working_days"],
+        "start_time": None if service["start_time"] is None else service["start_time"].isoformat()[:5],
+        "end_time": None if service["end_time"] is None else service["end_time"].isoformat()[:5],
         "max_concurrent_jobs": service["max_concurrent_jobs"], "accepting_work": service["accepting_work"],
         "capabilities": service["capabilities"] or {}, "approval_status": service["approval_status"],
         "submitted_at": iso(service["submitted_at"]), "reviewed_at": iso(service["reviewed_at"]),
@@ -297,11 +349,15 @@ def get_own_service(account: AccountContext) -> dict:
             "SELECT COUNT(*) FROM delivery_requests WHERE partner_id = %s AND status = 'completed'",
             (account.user_id,),
         ).fetchone()[0]
+        profile = conn.execute(
+            "SELECT kyc_status FROM partner_profiles WHERE user_id = %s", (account.user_id,)
+        ).fetchone()
         return {
             "service": None if service is None else service_payload(service),
             "history": [] if service is None else _review_history(conn, service["id"]),
             "reviews": review_summary(conn, account.user_id),
             "completed_jobs": completed,
+            "kyc_status": None if profile is None else profile[0],
         }
 
 
@@ -378,10 +434,16 @@ def save_own_service(account: AccountContext, data: object) -> dict:
     with get_db_connection() as conn:
         with conn.transaction():
             profile = conn.execute(
-                "SELECT 1 FROM partner_profiles WHERE user_id = %s FOR UPDATE", (account.user_id,)
+                "SELECT kyc_status FROM partner_profiles WHERE user_id = %s FOR UPDATE",
+                (account.user_id,),
             ).fetchone()
             if profile is None:
                 raise DeliveryError("partner_profile_required", 409)
+            kyc_status = profile[0]
+            if kyc_status in ("not_submitted", "draft"):
+                raise DeliveryError("kyc_submission_required", 409)
+            if kyc_status == "rejected":
+                raise DeliveryError("kyc_rejected", 409)
             current = _load_own(conn, account.user_id, lock=True)
             columns = list(values)
             params = [values[c] if c != "capabilities" else json.dumps(values[c]) for c in columns]
@@ -456,6 +518,38 @@ def admin_list_services(status, query, limit, offset) -> dict:
     return {"items": [_admin_item(r) for r in rows], "total": total, "limit": limit, "offset": offset}
 
 
+def _allowed_admin_actions(service: dict) -> list[str]:
+    actions = [
+        action
+        for action, (sources, _) in ADMIN_TRANSITIONS.items()
+        if service["approval_status"] in sources
+    ]
+    # A service can never be approved before the partner's KYC application is approved.
+    if service["partner_approval_status"] != "approved":
+        actions = [action for action in actions if action != "approve"]
+    return actions
+
+
+def service_for_partner(conn, partner_id: int) -> dict | None:
+    """Admin application detail view of the Partner's service (if one has been added)."""
+    row = conn.execute(
+        f"SELECT {SERVICE_COLUMNS} FROM partner_services WHERE partner_id = %s",
+        (partner_id,),
+    ).fetchone()
+    service = _service_row(row)
+    if service is None:
+        return None
+    profile = conn.execute(
+        "SELECT approval_status FROM partner_profiles WHERE user_id = %s", (partner_id,)
+    ).fetchone()
+    payload = service_payload(service)
+    payload["history"] = _review_history(conn, service["id"])
+    payload["allowed_actions"] = _allowed_admin_actions(
+        {**payload, "partner_approval_status": None if profile is None else profile[0]}
+    )
+    return payload
+
+
 def admin_get_service(service_id: int) -> dict:
     with get_db_connection() as conn:
         row = conn.execute(f"{ADMIN_SELECT} WHERE ps.id = %s", (service_id,)).fetchone()
@@ -463,8 +557,48 @@ def admin_get_service(service_id: int) -> dict:
             raise DeliveryError("service_not_found", 404)
         item = _admin_item(row)
         item["history"] = _review_history(conn, service_id)
-        item["allowed_actions"] = [a for a, (sources, _) in ADMIN_TRANSITIONS.items() if item["approval_status"] in sources]
+        item["allowed_actions"] = _allowed_admin_actions(item)
     return item
+
+
+def approve_pending_service_in_tx(
+    conn, admin_user_id: int, partner_id: int, *, reason: str | None = None
+) -> dict | None:
+    """Approve the Partner's pending service inside the KYC approval transaction."""
+    row = conn.execute(
+        """SELECT id, approval_status, service_name FROM partner_services
+           WHERE partner_id = %s FOR UPDATE""",
+        (partner_id,),
+    ).fetchone()
+    if row is None:
+        return None
+    service_id, status, name = row
+    if status != "pending":
+        return None
+    kyc = conn.execute(
+        "SELECT approval_status FROM partner_profiles WHERE user_id = %s", (partner_id,)
+    ).fetchone()
+    if kyc is None or kyc[0] != "approved":
+        raise DeliveryError("kyc_approval_required", 409)
+    conn.execute(
+        """UPDATE partner_services SET approval_status = 'approved', reviewed_at = NOW(),
+               reviewed_by_admin_id = %s, review_reason = %s, updated_at = NOW() WHERE id = %s""",
+        (admin_user_id, reason, service_id),
+    )
+    conn.execute(
+        """INSERT INTO partner_service_reviews (partner_service_id, reviewer_admin_id, from_status, to_status, reason)
+           VALUES (%s, %s, 'pending', 'approved', %s)""",
+        (service_id, admin_user_id, reason),
+    )
+    notify(
+        conn,
+        partner_id,
+        None,
+        "service_approved",
+        "Service approved",
+        f'Your service "{name}" is approved and can now be matched.',
+    )
+    return {"id": service_id, "from_status": status, "to_status": "approved", "reason": reason}
 
 
 def admin_review_service(admin_user_id: int, service_id: int, data: object) -> dict:
@@ -478,16 +612,21 @@ def admin_review_service(admin_user_id: int, service_id: int, data: object) -> d
     with get_db_connection() as conn:
         with conn.transaction():
             row = conn.execute(
-                "SELECT partner_id, approval_status, service_name FROM partner_services WHERE id = %s FOR UPDATE",
+                """SELECT ps.partner_id, ps.approval_status, ps.service_name, p.approval_status
+                   FROM partner_services ps
+                   JOIN partner_profiles p ON p.user_id = ps.partner_id
+                   WHERE ps.id = %s FOR UPDATE OF ps""",
                 (service_id,),
             ).fetchone()
             if row is None:
                 raise DeliveryError("service_not_found", 404)
-            partner_id, status, name = row
+            partner_id, status, name, partner_approval_status = row
             if partner_id == admin_user_id:
                 raise DeliveryError("self_review_forbidden", 403)
             if status not in sources:
                 raise DeliveryError("invalid_review_transition", 409)
+            if action == "approve" and partner_approval_status != "approved":
+                raise DeliveryError("kyc_approval_required", 409)
             conn.execute(
                 """UPDATE partner_services SET approval_status = %s, reviewed_at = NOW(), reviewed_by_admin_id = %s,
                        review_reason = %s, updated_at = NOW() WHERE id = %s""",
@@ -509,6 +648,10 @@ def admin_review_service(admin_user_id: int, service_id: int, data: object) -> d
 
 
 # --------------------------------------------------------------------------- eligibility and matching
+PARTNER_SORTS = ("nearby", "fee_asc", "fee_desc", "best_profile", "best_reviews")
+DEFAULT_PARTNER_SORT = "nearby"
+
+
 def active_quote_jobs(conn, partner_id: int) -> int:
     return conn.execute(
         "SELECT COUNT(*) FROM delivery_requests WHERE partner_id = %s AND engagement_mode = 'quote' AND status = ANY(%s)",
@@ -517,10 +660,15 @@ def active_quote_jobs(conn, partner_id: int) -> int:
 
 
 def eligibility_error(conn, partner_id: int, location_model: str, service_key: str | None = None) -> str | None:
-    """Re-check a Partner before accepting or being selected; returns an error code or None."""
+    """Re-check a Partner before accepting or being selected; returns an error code or None.
+
+    A Partner must be approved and active, offer the exact approved service for the
+    request's mode, be Online with a fresh location for pickup-drop, be Available
+    (not manually Busy), and not already busy/at capacity.
+    """
     row = conn.execute(
         """SELECT p.approval_status, u.account_status, ps.approval_status, ps.accepting_work, ps.service_mode,
-                  ps.max_concurrent_jobs, ps.service_key
+                  ps.max_concurrent_jobs, ps.service_key, ps.is_active
            FROM partner_profiles p JOIN users u ON u.id = p.user_id
            LEFT JOIN partner_services ps ON ps.partner_id = p.user_id
            WHERE p.user_id = %s""",
@@ -528,18 +676,27 @@ def eligibility_error(conn, partner_id: int, location_model: str, service_key: s
     ).fetchone()
     if row is None or row[0] != "approved" or row[1] != "active":
         return "partner_not_available"
-    if row[2] != "approved" or not row[3] or row[4] != mode_for(location_model):
+    if row[2] != "approved" or not row[3] or row[4] != mode_for(location_model) or not row[7]:
         return "service_not_active"
     if service_key is not None and row[6] != service_key:
         return "service_not_active"
+    availability = conn.execute(
+        """SELECT status, work_status,
+                  location_updated_at IS NOT NULL
+                  AND location_updated_at > NOW() - make_interval(mins => %s) AS fresh
+           FROM partner_availability WHERE user_id = %s""",
+        (location_fresh_minutes(), partner_id),
+    ).fetchone()
+    online = (
+        availability is not None
+        and availability[0] == "online"
+        and (location_model == "work_site" or bool(availability[2]))
+    )
+    if not online:
+        return "partner_not_online"
+    if availability[1] == "busy":
+        return "partner_busy"
     if location_model == "route":
-        online = conn.execute(
-            """SELECT 1 FROM partner_availability WHERE user_id = %s AND status = 'online'
-                 AND location_updated_at > NOW() - make_interval(mins => %s)""",
-            (partner_id, location_fresh_minutes()),
-        ).fetchone()
-        if online is None:
-            return "partner_not_online"
         busy = conn.execute(
             "SELECT 1 FROM delivery_requests WHERE partner_id = %s AND engagement_mode = 'instant' AND status = ANY(%s)",
             (partner_id, list(ACTIVE_JOB_STATUSES)),
@@ -574,8 +731,11 @@ def find_matching_partners(conn, *, location_model: str, words: list[str], lat: 
     relevance = f"(CASE WHEN %(query)s = '' THEN 0 ELSE ts_rank(ps.search_vector, {tsquery}) END)"
     availability_join = (
         "JOIN partner_availability a ON a.user_id = ps.partner_id AND a.status = 'online' "
+        "AND a.work_status = 'available' "
         "AND a.location_updated_at > NOW() - make_interval(mins => %(fresh)s)"
-        if route else ""
+        if route else
+        "JOIN partner_availability a ON a.user_id = ps.partner_id AND a.status = 'online' "
+        "AND a.work_status = 'available'"
     )
     workload = (
         """NOT EXISTS (SELECT 1 FROM delivery_requests d WHERE d.partner_id = ps.partner_id
@@ -626,23 +786,33 @@ def partner_cards(conn, partner_ids: list[int]) -> dict[int, dict]:
     if not partner_ids:
         return {}
     cards: dict[int, dict] = {}
-    for (pid, name, description, mode, experience, amount, unit, hours, capabilities, status) in conn.execute(
+    for (pid, name, description, mode, experience, amount, unit, hours, radius, capabilities, status) in conn.execute(
         """SELECT partner_id, service_name, description, service_mode, experience_years, price_amount, price_unit,
-                  working_hours, capabilities, approval_status
+                  working_hours, service_radius_km, capabilities, approval_status
            FROM partner_services WHERE partner_id = ANY(%s)""",
         (partner_ids,),
     ).fetchall():
         cards[pid] = {
             "service_name": name, "service_description": description, "service_mode": mode,
             "experience_years": experience, "price_amount": money(amount), "price_unit": unit,
-            "working_hours": hours, "capabilities": capabilities or {}, "service_approved": status == "approved",
+            "working_hours": hours, "service_radius_km": radius,
+            "capabilities": capabilities or {}, "service_approved": status == "approved",
             "rating_avg": None, "rating_count": 0, "completed_jobs": 0, "kyc_verified": False,
+            "has_profile_photo": False, "city": None, "state": None, "partner_since": None,
+            "working_days": [], "start_time": None, "end_time": None,
+            "online": False, "work_status": "available",
+            "availability_status": "offline", "recent_reviews": [],
         }
     for pid in partner_ids:
         cards.setdefault(pid, {"service_name": None, "service_description": None, "service_mode": None,
                                "experience_years": None, "price_amount": None, "price_unit": None,
-                               "working_hours": None, "capabilities": {}, "service_approved": False,
-                               "rating_avg": None, "rating_count": 0, "completed_jobs": 0, "kyc_verified": False})
+                               "working_hours": None, "service_radius_km": None,
+                               "capabilities": {}, "service_approved": False,
+                               "rating_avg": None, "rating_count": 0, "completed_jobs": 0, "kyc_verified": False,
+                               "has_profile_photo": False, "city": None, "state": None, "partner_since": None,
+                               "working_days": [], "start_time": None, "end_time": None,
+                               "online": False, "work_status": "available",
+                               "availability_status": "offline", "recent_reviews": []})
     for pid, avg, count in conn.execute(
         "SELECT partner_id, AVG(rating), COUNT(*) FROM service_reviews WHERE partner_id = ANY(%s) GROUP BY partner_id",
         (partner_ids,),
@@ -655,10 +825,64 @@ def partner_cards(conn, partner_ids: list[int]) -> dict[int, dict]:
         (partner_ids,),
     ).fetchall():
         cards[pid]["completed_jobs"] = count
-    for (pid,) in conn.execute(
-        "SELECT user_id FROM partner_profiles WHERE user_id = ANY(%s) AND approval_status = 'approved'", (partner_ids,)
+    for (pid, approval_status, has_photo, city, state, joined, days, start, end,
+         online, work_status) in conn.execute(
+        """SELECT p.user_id, p.approval_status, p.profile_photo_storage_key IS NOT NULL,
+                  p.city, p.state, p.created_at::DATE,
+                  CASE WHEN ws.enabled THEN ws.working_days ELSE NULL END,
+                  CASE WHEN ws.enabled THEN ws.start_time ELSE NULL END,
+                  CASE WHEN ws.enabled THEN ws.end_time ELSE NULL END,
+                  COALESCE(a.status = 'online', FALSE) AS online,
+                  CASE
+                    WHEN COALESCE(a.work_status, 'available') = 'busy' THEN 'busy'
+                    WHEN ps.service_mode = 'pickup_drop' AND EXISTS (
+                      SELECT 1 FROM delivery_requests d
+                      WHERE d.partner_id = p.user_id AND d.engagement_mode = 'instant'
+                        AND d.status = ANY(%s)
+                    ) THEN 'busy'
+                    WHEN ps.service_mode = 'on_site' AND (
+                      SELECT COUNT(*) FROM delivery_requests d
+                      WHERE d.partner_id = p.user_id AND d.engagement_mode = 'quote'
+                        AND d.status = ANY(%s)
+                    ) >= COALESCE(ps.max_concurrent_jobs, 0) THEN 'busy'
+                    ELSE 'available'
+                  END AS work_status
+           FROM partner_profiles p
+           LEFT JOIN partner_services ps ON ps.partner_id = p.user_id
+           LEFT JOIN partner_work_schedules ws ON ws.user_id = p.user_id
+           LEFT JOIN partner_availability a ON a.user_id = p.user_id
+           WHERE p.user_id = ANY(%s)""",
+        (list(ACTIVE_JOB_STATUSES), list(QUOTE_ACTIVE_STATUSES), partner_ids),
     ).fetchall():
-        cards[pid]["kyc_verified"] = True
+        online = bool(online)
+        legacy = "working" if online and work_status == "busy" else (
+            "available" if online and work_status == "available" else "offline"
+        )
+        cards[pid].update({
+            "city": city,
+            "state": state,
+            "partner_since": joined.isoformat() if joined else None,
+            "working_days": list(days or []),
+            "start_time": start.isoformat()[:5] if start else None,
+            "end_time": end.isoformat()[:5] if end else None,
+            "online": online,
+            "work_status": work_status,
+            "availability_status": legacy,
+        })
+        if approval_status == "approved":
+            cards[pid]["kyc_verified"] = True
+            cards[pid]["has_profile_photo"] = bool(has_photo)
+    for pid, rating, comment, created_at in conn.execute(
+        """SELECT partner_id, rating, comment, created_at FROM (
+             SELECT partner_id, rating, comment, created_at,
+                    ROW_NUMBER() OVER (PARTITION BY partner_id ORDER BY created_at DESC, id DESC) AS row_number
+             FROM service_reviews WHERE partner_id = ANY(%s)
+           ) recent WHERE row_number <= 3 ORDER BY partner_id, created_at DESC""",
+        (partner_ids,),
+    ).fetchall():
+        cards[pid]["recent_reviews"].append({
+            "rating": rating, "comment": comment, "created_at": iso(created_at),
+        })
     return cards
 
 
@@ -669,3 +893,152 @@ def match_items(conn, rows: list[dict]) -> list[dict]:
          "distance_km": round(r["distance_km"], 1), "matched_words": r["matched_words"], **cards[r["partner_id"]]}
         for r in rows
     ]
+
+
+def parse_max_distance(value) -> float | None:
+    if value in (None, ""):
+        return None
+    try:
+        distance = float(value)
+    except (TypeError, ValueError) as exc:
+        raise DeliveryError("invalid_radius", 400) from exc
+    if distance != distance or not 0.5 <= distance <= MAX_RADIUS_KM:
+        raise DeliveryError("invalid_radius", 400)
+    return distance
+
+
+def parse_partner_sort(value) -> str:
+    if value in (None, ""):
+        return DEFAULT_PARTNER_SORT
+    if value not in PARTNER_SORTS:
+        raise DeliveryError("invalid_sort", 400)
+    return value
+
+
+def service_partners_for_request(conn, request: dict, max_distance_raw=None, sort_raw=None) -> dict:
+    """All approved Partners offering the request's service, with distance, statuses and filters.
+
+    Busy/offline Partners stay in the list (Select disabled) so Customers can still compare profiles.
+    """
+    max_distance = parse_max_distance(max_distance_raw)
+    sort = parse_partner_sort(sort_raw)
+    route = request["location_model"] == "route"
+    point_lat, point_lon = (
+        (request["pickup_latitude"], request["pickup_longitude"]) if route
+        else (request["work_latitude"], request["work_longitude"])
+    )
+    fresh_lat = (
+        "CASE WHEN a.status = 'online' AND a.location_updated_at > NOW() - make_interval(mins => %(fresh)s) "
+        "THEN a.latitude END"
+    )
+    fresh_lon = (
+        "CASE WHEN a.status = 'online' AND a.location_updated_at > NOW() - make_interval(mins => %(fresh)s) "
+        "THEN a.longitude END"
+    )
+    if route:
+        point_lat_sql = f"COALESCE({fresh_lat}, ps.base_latitude)"
+        point_lon_sql = f"COALESCE({fresh_lon}, ps.base_longitude)"
+    else:
+        point_lat_sql = "ps.base_latitude"
+        point_lon_sql = "ps.base_longitude"
+    distance = haversine("%(lat)s", "%(lon)s", point_lat_sql, point_lon_sql)
+    if max_distance is None:
+        radius_filter = f"({distance} IS NOT NULL AND {distance} <= ps.service_radius_km)"
+    else:
+        radius_filter = f"({distance} IS NOT NULL AND {distance} <= LEAST(%(max_distance)s, ps.service_radius_km))"
+    if sort == "fee_asc":
+        order_by = "price_amount ASC NULLS LAST, distance_km ASC NULLS LAST, partner_id ASC"
+    elif sort == "fee_desc":
+        order_by = "price_amount DESC NULLS LAST, distance_km ASC NULLS LAST, partner_id ASC"
+    elif sort == "best_profile":
+        order_by = """completed_jobs DESC,
+                      COALESCE((SELECT AVG(r.rating) FROM service_reviews r WHERE r.partner_id = q.partner_id), -1) DESC,
+                      experience_years DESC NULLS LAST,
+                      (SELECT COUNT(*) FROM service_reviews r WHERE r.partner_id = q.partner_id) DESC,
+                      distance_km ASC NULLS LAST, partner_id ASC"""
+    elif sort == "best_reviews":
+        order_by = """COALESCE((SELECT AVG(r.rating) FROM service_reviews r WHERE r.partner_id = q.partner_id), -1) DESC,
+                      (SELECT COUNT(*) FROM service_reviews r WHERE r.partner_id = q.partner_id) DESC,
+                      distance_km ASC NULLS LAST, partner_id ASC"""
+    else:
+        order_by = "distance_km ASC NULLS LAST, partner_id ASC"
+    rows = conn.execute(
+        f"""SELECT partner_id, full_name, distance_km, completed_jobs
+            FROM (
+                SELECT ps.partner_id, u.full_name, ps.price_amount, ps.experience_years,
+                       {distance} AS distance_km,
+                       (SELECT COUNT(*) FROM delivery_requests d
+                        WHERE d.partner_id = ps.partner_id AND d.status = 'completed') AS completed_jobs
+                FROM partner_services ps
+                JOIN partner_profiles p ON p.user_id = ps.partner_id AND p.approval_status = 'approved'
+                JOIN users u ON u.id = ps.partner_id AND u.account_status = 'active'
+                LEFT JOIN partner_availability a ON a.user_id = ps.partner_id
+                WHERE ps.approval_status = 'approved' AND ps.is_active
+                  AND ps.service_mode = %(mode)s AND ps.service_key = %(service_key)s
+                  AND ps.partner_id <> %(customer)s
+                  AND {radius_filter}
+            ) q
+            ORDER BY {order_by}
+            LIMIT 100""",
+        {
+            "lat": point_lat, "lon": point_lon, "mode": mode_for(request["location_model"]),
+            "service_key": request["service_key"], "customer": request["customer_id"],
+            "max_distance": max_distance, "fresh": location_fresh_minutes(),
+        },
+    ).fetchall()
+    partner_ids = [row[0] for row in rows]
+    cards = partner_cards(conn, partner_ids)
+    offers = {
+        partner_id: status
+        for partner_id, status in conn.execute(
+            "SELECT partner_id, status FROM delivery_offers WHERE request_id = %s",
+            (request["id"],),
+        ).fetchall()
+    }
+    active_offer_row = conn.execute(
+        """SELECT o.id, o.partner_id, u.full_name, o.status, o.expires_at
+           FROM delivery_offers o JOIN users u ON u.id = o.partner_id
+           WHERE o.request_id = %s AND o.status IN ('pending', 'interested', 'standby')
+           ORDER BY o.id DESC LIMIT 1""",
+        (request["id"],),
+    ).fetchone()
+    active_offer = None
+    if active_offer_row is not None:
+        offer_id, partner_id, partner_name, status, expires_at = active_offer_row
+        active_offer = {
+            "offer_id": offer_id, "partner_id": partner_id, "partner_name": first_name(partner_name),
+            "status": status, "expires_at": iso(expires_at),
+        }
+    items = []
+    for partner_id, full_name, distance_km, completed_jobs in rows:
+        card = cards[partner_id]
+        card["completed_jobs"] = completed_jobs
+        error = eligibility_error(conn, partner_id, request["location_model"], request["service_key"])
+        offer_status = offers.get(partner_id)
+        if error is None:
+            if request["status"] != "open":
+                error = "request_not_open"
+            elif active_offer is not None:
+                error = "offer_pending" if active_offer["partner_id"] == partner_id else "offer_already_active"
+            elif offer_status is not None and offer_status != "expired":
+                error = "offer_already_accepted" if offer_status == "accepted" else "offer_declined"
+        items.append({
+            "partner_id": partner_id,
+            "display_name": first_name(full_name),
+            "distance_km": None if distance_km is None else round(float(distance_km), 1),
+            **card,
+            "selectable": error is None,
+            "ineligible_reason": error,
+            "offer_status": offer_status,
+        })
+    return {
+        "request_id": request["id"],
+        "service_mode": mode_for(request["location_model"]),
+        "service_label": SERVICE_MODE_LABELS[mode_for(request["location_model"])],
+        "service_key": request["service_key"],
+        "service_name": request["service_name"],
+        "radius_km": max_distance,
+        "sort": sort,
+        "active_offer": active_offer,
+        "partners": items,
+    }

@@ -84,20 +84,17 @@ def create_quote_request(account: AccountContext, data: dict) -> dict:
                        (customer_id, engagement_mode, location_model, title, details,
                         work_address, work_locality, work_latitude, work_longitude, timing_mode, scheduled_at,
                         pricing_mode, initial_price, current_price, broadcast_radius_km, expires_at,
-                        service_key, service_name)
-                   VALUES (%s,'quote','work_site',%s,%s,%s,%s,%s,%s,%s,%s,'negotiable',%s,%s,%s,%s,%s,%s)
+                        service_key, service_name, assignment_mode)
+                   VALUES (%s,'quote','work_site',%s,%s,%s,%s,%s,%s,%s,%s,'negotiable',%s,%s,%s,%s,%s,%s,%s)
                    RETURNING id""",
                 (account.user_id, title, details, work_address, locality, lat, lon,
                  timing_mode, scheduled_at, budget, budget, radius, expires_at,
                  None if selected is None else selected["service_key"],
-                 None if selected is None else selected["service_name"]),
+                 None if selected is None else selected["service_name"],
+                 "single" if selected is not None else None),
             ).fetchone()[0]
             record_event(conn, request_id, account.user_id, "request_created", {})
-            if selected is not None:
-                delivery_service.auto_send_service_offers(
-                    conn, account, delivery_service.load(conn, request_id, lock=True)
-                )
-            elif send_mode is not None:
+            if selected is None and send_mode is not None:
                 delivery_service.send_in_transaction(
                     conn, account, delivery_service.load(conn, request_id, lock=True), send_mode,
                     data.get("partner_ids"), data.get("radius_km"),
@@ -128,6 +125,7 @@ def get_partner_offer(account: AccountContext, offer_id: int) -> dict:
         if not rows:
             raise DeliveryError("offer_not_found", 404)
         item = delivery_service.partner_offer_items(conn, rows)[0]
+        item["attachments"] = delivery_service.request_attachments(conn, item["request_id"])
     status, request_status = item["offer_status"], item["request_status"]
     if item["accept_behaviour"] == "interest":
         item["can_accept"] = request_status in ("open", "reserved") and status in ("pending", "interested", "standby")
@@ -262,7 +260,7 @@ def reserve_offer(account: AccountContext, offer_id: int, data: object) -> dict:
 
 # --------------------------------------------------------------------------- customer selection
 def select_partner(account: AccountContext, request_id: int, data: object) -> dict:
-    """D1 option 2: the Customer confirms one of the Partners who accepted."""
+    """D1 option 2: the Customer confirms one of the Partners who accepted or is still pending."""
     offer_id = data.get("offer_id") if isinstance(data, dict) else None
     if isinstance(offer_id, bool) or not isinstance(offer_id, int):
         raise DeliveryError("invalid_request", 400)
@@ -278,7 +276,7 @@ def select_partner(account: AccountContext, request_id: int, data: object) -> di
                 "SELECT partner_id, status, quote_amount FROM delivery_offers WHERE id = %s AND request_id = %s FOR UPDATE",
                 (offer_id, request_id),
             ).fetchone()
-            if offer is None or offer[1] != "interested":
+            if offer is None or offer[1] not in ("interested", "pending"):
                 raise DeliveryError("offer_not_available", 409)
             partner_id, _, quote = offer
             # Serialize capacity/availability checks for this Partner across concurrent selections.
@@ -300,6 +298,33 @@ def select_partner(account: AccountContext, request_id: int, data: object) -> di
                          {"amount": money(quote)} if quote is not None else {})
             notify(conn, partner_id, request_id, "partner_selected", "You were selected",
                    f"The customer confirmed you for request #{request_id}. Agree on the price to book it.")
+    return delivery_service.get_delivery(account, request_id)
+
+
+def remove_pending_offer(account: AccountContext, request_id: int, offer_id: int) -> dict:
+    """The Customer withdraws an invitation that the Partner has not answered yet."""
+    with get_db_connection() as conn:
+        with conn.transaction():
+            delivery_service.sweep(conn)
+            request = delivery_service.load(conn, request_id, lock=True)
+            if request["customer_id"] != account.user_id:
+                raise DeliveryError("request_not_found", 404)
+            if request["status"] != "open":
+                raise DeliveryError("request_not_open", 409)
+            offer = conn.execute(
+                "SELECT partner_id, status FROM delivery_offers WHERE id = %s AND request_id = %s FOR UPDATE",
+                (offer_id, request_id),
+            ).fetchone()
+            if offer is None or offer[1] != "pending":
+                raise DeliveryError("offer_not_available", 409)
+            partner_id = offer[0]
+            conn.execute(
+                "UPDATE delivery_offers SET status = 'declined', responded_at = NOW() WHERE id = %s",
+                (offer_id,),
+            )
+            record_event(conn, request_id, account.user_id, "offer_removed")
+            notify(conn, partner_id, request_id, "offer_removed", "Invitation withdrawn",
+                   f"The customer removed you from request #{request_id}.")
     return delivery_service.get_delivery(account, request_id)
 
 

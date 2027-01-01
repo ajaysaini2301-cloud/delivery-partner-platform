@@ -15,9 +15,9 @@ import {
 } from '../../utils/deliveryPresentation'
 
 const primary =
-  'rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-800 focus:outline-none focus:ring-4 focus:ring-indigo-200 disabled:opacity-60'
+  'rounded-xl bg-[#F25C05] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#DC5200] focus:outline-none focus:ring-4 focus:ring-[#F25C05]/20 disabled:opacity-60'
 const secondary =
-  'rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-60'
+  'rounded-xl border border-[#EFE5DA] bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-[#FFF8F1] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 disabled:opacity-60'
 
 function acceptHint(offer: PartnerOffer): string {
   if (offer.source === 'service' && offer.service_name) {
@@ -80,7 +80,7 @@ function PartnerOffersPage() {
         {loading && !data && <LoadingCard label="Loading requests…" />}
         {error && !data && <ErrorCard message={deliveryErrorMessage(error)} onRetry={reload} />}
         {data && data.items.length === 0 && (
-          <p className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-10 text-center text-sm text-slate-500">
+          <p className="rounded-2xl border border-dashed border-[#EFE5DA] bg-[#FFF9F4] px-5 py-10 text-center text-sm text-slate-500">
             No requests right now. Keep your service approved and accepting work (and stay online for pickup &amp; drop). This page refreshes automatically.
           </p>
         )}
@@ -88,7 +88,7 @@ function PartnerOffersPage() {
           const onSite = offer.engagement_mode === 'quote'
           const waiting = offer.offer_status === 'interested' || offer.offer_status === 'standby'
           return (
-            <article key={offer.offer_id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <article key={offer.offer_id} className="rounded-2xl border border-[#F1E8DF] bg-white p-5 shadow-[0_4px_20px_rgba(120,72,30,0.05)]">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <p className="text-xs font-medium text-slate-500">
@@ -98,10 +98,10 @@ function PartnerOffersPage() {
                   <h2 className="font-semibold text-slate-900">{offerTitle(offer)}</h2>
                 </div>
                 <div className="text-right">
-                  <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-800">
+                  <span className="rounded-full bg-[#FFF1E4] px-2.5 py-1 text-xs font-semibold text-[#C2410C]">
                     {OFFER_STATUS_LABELS[offer.offer_status] ?? offer.offer_status}
                   </span>
-                  <p className="mt-1 text-lg font-semibold text-indigo-800">
+                  <p className="mt-1 text-lg font-semibold text-[#C2410C]">
                     {onSite ? (offer.budget ? formatMoney(offer.budget) : 'Open budget') : formatMoney(offer.price)}
                   </p>
                 </div>

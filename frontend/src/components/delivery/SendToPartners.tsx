@@ -4,8 +4,12 @@ import { usePolling } from '../../hooks/usePolling'
 import { matchingApi } from '../../services/catalogService'
 import type { DeliveryDetail } from '../../types/delivery'
 import { OFFER_STATUS_LABELS, deliveryErrorMessage } from '../../utils/deliveryPresentation'
-import { CustomerIcon } from '../customer/CustomerIcons'
-import { PartnerSummary } from './ResponsesPanel'
+import {
+  PartnerAvatar,
+  PartnerProfileDetails,
+  PartnerProfileSummary,
+  PartnerVerificationBadges,
+} from './PartnerPublicProfile'
 import { Card, TONES } from './detailUi'
 import type { DetailTone } from './detailUi'
 
@@ -15,7 +19,7 @@ type SendMode = 'single' | 'multiple' | 'broadcast'
  * Shows Partners whose Admin-approved service matches the request and lets the Customer choose:
  * send to one Partner, send to up to five, or (pickup-drop only) broadcast to nearby online Partners.
  */
-function ManualSendToPartners({ delivery, tone, onSent }: { delivery: DeliveryDetail; tone: DetailTone; onSent: () => void }) {
+function SendToPartners({ delivery, tone, onSent }: { delivery: DeliveryDetail; tone: DetailTone; onSent: () => void }) {
   const ui = TONES[tone]
   const limits = delivery.send_limits
   const lockedMode: SendMode | null =
@@ -28,6 +32,7 @@ function ManualSendToPartners({ delivery, tone, onSent }: { delivery: DeliveryDe
   const [mode, setMode] = useState<SendMode>(lockedMode ?? 'single')
   const [radius, setRadius] = useState(10)
   const [selected, setSelected] = useState<number[]>([])
+  const [openProfile, setOpenProfile] = useState<number | null>(null)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -76,7 +81,7 @@ function ManualSendToPartners({ delivery, tone, onSent }: { delivery: DeliveryDe
   const option = (value: SendMode, title: string, hint: string, disabled = false) => (
     <label
       className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 text-sm ${
-        activeMode === value ? 'border-[#F25C05] bg-[#FFF7F1]' : 'border-slate-200'
+        activeMode === value ? 'border-[#F25C05] bg-[#FFF7F1]' : 'border-[#F1E8DF]'
       } ${disabled ? 'cursor-not-allowed opacity-50' : ''}`}
     >
       <input
@@ -129,9 +134,13 @@ function ManualSendToPartners({ delivery, tone, onSent }: { delivery: DeliveryDe
             {partners.map((partner) => {
               const already = partner.offer_status !== null && partner.offer_status !== 'expired'
               const checked = selected.includes(partner.partner_id)
+              const profileOpen = openProfile === partner.partner_id
               return (
-                <li key={partner.partner_id}>
-                  <label className={`flex items-start gap-3 rounded-xl border p-3 ${checked ? 'border-[#F25C05] bg-[#FFF9F4]' : 'border-slate-200'} ${already ? 'opacity-70' : 'cursor-pointer'}`}>
+                <li
+                  key={partner.partner_id}
+                  className={`rounded-xl border p-3 ${checked ? 'border-[#F25C05] bg-[#FFF9F4]' : 'border-[#F1E8DF] bg-white'} ${already ? 'opacity-70' : ''}`}
+                >
+                  <label className={`flex items-start gap-3 ${already ? '' : 'cursor-pointer'}`}>
                     <input
                       type="checkbox"
                       className="mt-1 accent-[#F25C05]"
@@ -140,24 +149,43 @@ function ManualSendToPartners({ delivery, tone, onSent }: { delivery: DeliveryDe
                       onChange={() => toggle(partner.partner_id)}
                     />
                     <span className="min-w-0 flex-1 text-sm">
-                      <span className="font-bold text-slate-900">{partner.display_name}</span>
-                      {partner.kyc_verified && (
-                        <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
-                          <CustomerIcon name="check" className="h-3 w-3" /> KYC verified
-                        </span>
-                      )}
-                      <span className="ml-2 text-xs text-slate-500">{partner.distance_km} km</span>
-                      {already && (
-                        <span className="ml-2 text-xs font-semibold text-slate-600">
-                          · {OFFER_STATUS_LABELS[partner.offer_status ?? ''] ?? partner.offer_status}
-                        </span>
-                      )}
-                      <PartnerSummary card={partner} />
+                      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <PartnerAvatar
+                          partnerId={partner.partner_id}
+                          name={partner.display_name}
+                          hasPhoto={partner.has_profile_photo}
+                          size="sm"
+                        />
+                        <span className="font-bold text-slate-900">{partner.display_name}</span>
+                        <PartnerVerificationBadges card={partner} />
+                        <span className="text-xs font-normal text-slate-500">{partner.distance_km} km</span>
+                        {already && (
+                          <span className="text-xs font-semibold text-slate-600">
+                            · {OFFER_STATUS_LABELS[partner.offer_status ?? ''] ?? partner.offer_status}
+                          </span>
+                        )}
+                      </span>
+                      <PartnerProfileSummary card={partner} />
                       {partner.matched_words.length > 0 && (
-                        <span className="mt-1 block text-xs text-slate-500">Matches your request: {partner.matched_words.join(', ')}</span>
+                        <span className="mt-1 block text-xs font-normal text-slate-500">Matches your request: {partner.matched_words.join(', ')}</span>
                       )}
                     </span>
                   </label>
+                  <div className="mt-2 pl-7">
+                    <button
+                      type="button"
+                      aria-expanded={profileOpen}
+                      onClick={() => setOpenProfile((current) => (current === partner.partner_id ? null : partner.partner_id))}
+                      className="rounded-md text-xs font-bold text-[#C2410C] hover:underline focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30"
+                    >
+                      {profileOpen ? 'Hide profile' : 'View profile'}
+                    </button>
+                    {profileOpen && (
+                      <div className="mt-2 rounded-xl border border-[#F1E8DF] bg-white p-3">
+                        <PartnerProfileDetails card={partner} />
+                      </div>
+                    )}
+                  </div>
                 </li>
               )
             })}
@@ -181,35 +209,6 @@ function ManualSendToPartners({ delivery, tone, onSent }: { delivery: DeliveryDe
       </button>
     </Card>
   )
-}
-
-function ServiceAutoSendNotice({ delivery, tone }: { delivery: DeliveryDetail; tone: DetailTone }) {
-  const sent = delivery.offers?.length ?? delivery.send_limits?.live ?? 0
-  return (
-    <Card tone={tone} title="Service request auto-sent">
-      <p className="text-sm text-slate-700">
-        Selected service: <strong className="font-bold text-slate-900">{delivery.service_name}</strong>
-      </p>
-      <p className="mt-2 text-sm text-slate-600">
-        This request was sent automatically to every available eligible partner offering this service.
-        {sent > 0
-          ? ` ${sent} partner${sent === 1 ? '' : 's'} received it.`
-          : ' No eligible partner was available at the moment it was created.'}
-      </p>
-      <p className="mt-2 text-sm text-slate-600">
-        {delivery.location_model === 'route'
-          ? 'The first partner to accept will be connected to your request.'
-          : 'Partners who accept will appear in partner replies so you can compare and confirm one.'}
-      </p>
-    </Card>
-  )
-}
-
-function SendToPartners({ delivery, tone, onSent }: { delivery: DeliveryDetail; tone: DetailTone; onSent: () => void }) {
-  if (delivery.service_key) {
-    return <ServiceAutoSendNotice delivery={delivery} tone={tone} />
-  }
-  return <ManualSendToPartners delivery={delivery} tone={tone} onSent={onSent} />
 }
 
 export default SendToPartners

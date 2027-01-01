@@ -6,23 +6,27 @@ import { authApi, getApiError } from './api'
 import type { AuthUser, UserRole } from './api'
 import { ScooterLogo } from './components/customer/CustomerArt'
 import NotFoundPage from './pages/NotFoundPage'
+const AdminDashboardPage = lazy(() => import('./pages/admin/AdminDashboardPage'))
 const AdminApplicationDetailPage = lazy(() => import('./pages/admin/AdminApplicationDetailPage'))
 const AdminApplicationsPage = lazy(() => import('./pages/admin/AdminApplicationsPage'))
 const AdminLoginPage = lazy(() => import('./pages/admin/AdminLoginPage'))
 const AdminReportsPage = lazy(() => import('./pages/admin/AdminReportsPage'))
 const AdminServicesPage = lazy(() => import('./pages/admin/AdminServicesPage'))
 const NewRequestPage = lazy(() => import('./pages/customer/NewRequestPage'))
-const CreateRequestPage = lazy(() => import('./pages/customer/CreateRequestPage'))
 const CustomerDashboardPage = lazy(() => import('./pages/customer/CustomerDashboardPage'))
 const CustomerRequestsPage = lazy(() => import('./pages/customer/CustomerRequestsPage'))
 const DeliveryDetailPage = lazy(() => import('./pages/shared/DeliveryDetailPage'))
 const NotificationsPage = lazy(() => import('./pages/shared/NotificationsPage'))
 const PartnerDashboardPage = lazy(() => import('./pages/partner/PartnerDashboardPage'))
 const PartnerDeliveriesPage = lazy(() => import('./pages/partner/PartnerDeliveriesPage'))
+const PartnerMessagesPage = lazy(() => import('./pages/partner/PartnerMessagesPage'))
 const PartnerOffersPage = lazy(() => import('./pages/partner/PartnerOffersPage'))
 const PartnerOpportunityPage = lazy(() => import('./pages/partner/PartnerOpportunityPage'))
 const PartnerProfilePage = lazy(() => import('./pages/partner/PartnerProfilePage'))
+const PartnerEditProfilePage = lazy(() => import('./pages/partner/PartnerEditProfilePage'))
 const PartnerServicePage = lazy(() => import('./pages/partner/PartnerServicePage'))
+const PartnerServiceFormPage = lazy(() => import('./pages/partner/PartnerServiceFormPage'))
+const PartnerSettingsPage = lazy(() => import('./pages/partner/PartnerSettingsPage'))
 import AdminRoute from './routes/AdminRoute'
 import CustomerRoute from './routes/CustomerRoute'
 import PartnerRoute, { PartnerEntryRedirect, RequireActivePartner } from './routes/PartnerRoute'
@@ -410,10 +414,10 @@ function App() {
   }
 
   const inputClass = (field: keyof FormValues) =>
-    `mt-1.5 block w-full rounded-xl border bg-white px-3.5 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#F25C05] focus:ring-4 focus:ring-[#F25C05]/15 ${fieldErrors[field] ? 'border-rose-400' : 'border-slate-200'}`
+    `mt-1.5 block w-full rounded-xl border bg-white px-3.5 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#F25C05] focus:ring-4 focus:ring-[#F25C05]/15 ${fieldErrors[field] ? 'border-rose-400' : 'border-[#EFE5DA]'}`
 
   const loginInputClass = (field: keyof LoginValues) =>
-    `mt-1.5 block w-full rounded-xl border bg-white px-3.5 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#F25C05] focus:ring-4 focus:ring-[#F25C05]/15 ${loginErrors[field] ? 'border-rose-400' : 'border-slate-200'}`
+    `mt-1.5 block w-full rounded-xl border bg-white px-3.5 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#F25C05] focus:ring-4 focus:ring-[#F25C05]/15 ${loginErrors[field] ? 'border-rose-400' : 'border-[#EFE5DA]'}`
 
   const registrationChannel = form.contactChannel
   const registrationDestination = registrationChannel === 'email'
@@ -423,7 +427,7 @@ function App() {
   const loginCooldown = Math.max(0, Math.ceil((loginResendUntil - now) / 1000))
 
   const authHome = (
-    <main className="min-h-screen bg-[linear-gradient(180deg,#FFF9F4_0%,#F6F7FA_100%)] px-4 py-4 text-slate-900 sm:px-6 sm:py-4">
+    <main className="min-h-screen bg-[linear-gradient(180deg,#FFF9F4_0%,#FAF7F3_100%)] px-4 py-4 text-slate-900 sm:px-6 sm:py-4">
       {checkingSession ? (
         <div className="grid min-h-[75vh] place-items-center">
           <div role="status" className="rounded-2xl border border-orange-100 bg-white px-10 py-8 text-center shadow-[0_24px_70px_rgba(242,92,5,0.10)]">
@@ -597,7 +601,7 @@ function App() {
                         )}
 
                         <form onSubmit={submitLoginOtp} noValidate className="space-y-4">
-                          <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+                          <div className="rounded-xl border border-[#F1E8DF] bg-[#FAF7F3] px-4 py-3">
                             <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Code sent for</p>
                             <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
                               <p className="break-all text-sm font-semibold text-slate-900">{loginForm.identifier.trim()}</p>
@@ -646,7 +650,7 @@ function App() {
                             <button
                               type="button"
                               onClick={changeLoginIdentifier}
-                              className="rounded-xl px-2 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-[#F25C05]/40"
+                              className="rounded-xl px-2 py-2 text-sm font-semibold text-slate-600 hover:bg-[#FFF8F1] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/40"
                             >
                               Use a different contact
                             </button>
@@ -675,7 +679,7 @@ function App() {
                           <legend className="text-sm font-medium text-slate-700">Verification contact</legend>
                           <div className="mt-2 grid grid-cols-2 gap-2">
                             {(['email', 'mobile'] as const).map((channel) => (
-                              <label key={channel} className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl border px-3.5 py-3 text-sm font-semibold transition ${form.contactChannel === channel ? 'border-[#F25C05] bg-[#FFF7F1] text-[#C2410C] ring-2 ring-[#F25C05]/15' : 'border-slate-200 text-slate-700 hover:border-slate-300'}`}>
+                              <label key={channel} className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl border px-3.5 py-3 text-sm font-semibold transition ${form.contactChannel === channel ? 'border-[#F25C05] bg-[#FFF7F1] text-[#C2410C] ring-2 ring-[#F25C05]/15' : 'border-[#EFE5DA] text-slate-700 hover:border-[#F25C05]/40'}`}>
                                 <input type="radio" name="contactChannel" value={channel} checked={form.contactChannel === channel} onChange={() => updateContactChannel(channel)} className="accent-[#F25C05]" />
                                 {channel === 'email' ? 'Email address' : 'Mobile number'}
                               </label>
@@ -704,14 +708,14 @@ function App() {
                               ['customer', 'Customer', 'Send and receive deliveries.'],
                               ['partner', 'Delivery Partner', 'Join the delivery network.'],
                             ] as const).map(([role, title, description]) => (
-                              <label key={role} className={`flex cursor-pointer gap-3 rounded-xl border p-3.5 transition ${form.role === role ? 'border-[#F25C05] bg-[#FFF7F1] ring-2 ring-[#F25C05]/15' : 'border-slate-200 hover:border-slate-300'}`}>
+                              <label key={role} className={`flex cursor-pointer gap-3 rounded-xl border p-3.5 transition ${form.role === role ? 'border-[#F25C05] bg-[#FFF7F1] ring-2 ring-[#F25C05]/15' : 'border-[#EFE5DA] hover:border-[#F25C05]/40'}`}>
                                 <input type="radio" name="role" value={role} checked={form.role === role} onChange={() => updateField('role', role)} className="mt-1 accent-[#F25C05]" />
                                 <span><span className="block text-sm font-semibold">{title}</span><span className="mt-0.5 block text-xs leading-5 text-slate-500">{description}</span></span>
                               </label>
                             ))}
                           </div>
                           {fieldErrors.role && <p className="mt-1 text-xs text-rose-700">{fieldErrors.role}</p>}
-                          <p className="mt-2 rounded-xl bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-600">
+                          <p className="mt-2 rounded-xl bg-[#FAF7F3] px-3 py-2 text-xs leading-5 text-slate-600">
                             Choose carefully: this account keeps the role selected here. Adding the other role
                             later is not available yet.
                           </p>
@@ -733,7 +737,7 @@ function App() {
                         </p>
                       </div>
                       {notice && <div role={noticeIsError ? 'alert' : 'status'} className={`mb-5 rounded-xl border px-4 py-3 text-sm leading-6 ${noticeIsError ? 'border-rose-200 bg-rose-50 text-rose-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800'}`}>{notice}</div>}
-                      <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_2px_10px_rgba(15,23,42,0.04)] sm:p-5">
+                      <section className="rounded-2xl border border-[#F1E8DF] bg-white p-4 shadow-[0_4px_20px_rgba(120,72,30,0.05)] sm:p-5">
                         <div className="flex items-start justify-between gap-3">
                           <div>
                             <h3 className="font-extrabold text-slate-900">{registrationChannel === 'email' ? 'Email address' : 'Mobile number'}</h3>
@@ -752,7 +756,7 @@ function App() {
                           maxLength={6}
                           value={code}
                           onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
-                          className="mt-1.5 block w-full rounded-xl border border-slate-200 px-3.5 py-3 text-center text-lg tracking-[0.4em] outline-none focus:border-[#F25C05] focus:ring-4 focus:ring-[#F25C05]/15"
+                          className="mt-1.5 block w-full rounded-xl border border-[#EFE5DA] px-3.5 py-3 text-center text-lg tracking-[0.4em] outline-none focus:border-[#F25C05] focus:ring-4 focus:ring-[#F25C05]/15"
                           aria-label={`${registrationChannel} verification code`}
                         />
                         <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -826,7 +830,7 @@ function App() {
   return (
     <Suspense
       fallback={
-        <div className="grid min-h-screen place-items-center bg-slate-50">
+        <div className="grid min-h-screen place-items-center bg-[#FAF7F3]">
           <p role="status" className="text-sm text-slate-500">Loading…</p>
         </div>
       }
@@ -851,11 +855,16 @@ function App() {
           <Route path="offers/:offerId" element={<PartnerOpportunityPage />} />
           <Route path="deliveries" element={<PartnerDeliveriesPage />} />
           <Route path="deliveries/:requestId" element={<DeliveryDetailPage />} />
+          <Route path="messages" element={<PartnerMessagesPage />} />
+          <Route path="messages/:requestId" element={<PartnerMessagesPage />} />
+          <Route path="settings" element={<PartnerSettingsPage />} />
         </Route>
         <Route path="notifications" element={<NotificationsPage />} />
         <Route path="profile" element={<PartnerProfilePage />} />
+        <Route path="profile/edit" element={<PartnerEditProfilePage />} />
         <Route path="service" element={<PartnerServicePage />} />
-        <Route path="profile/edit" element={<Navigate to="/partner/profile?edit=1" replace />} />
+        <Route path="service/new" element={<PartnerServiceFormPage mode="create" />} />
+        <Route path="service/edit" element={<PartnerServiceFormPage mode="edit" />} />
         <Route path="kyc" element={<Navigate to="/partner/profile?tab=kyc" replace />} />
         <Route path="kyc/status" element={<Navigate to="/partner/profile?tab=status" replace />} />
         <Route path="*" element={<PartnerEntryRedirect />} />
@@ -875,19 +884,20 @@ function App() {
         <Route path="dashboard" element={<CustomerDashboardPage />} />
         <Route path="requests" element={<CustomerRequestsPage />} />
         <Route path="requests/new" element={<NewRequestPage />} />
-        <Route path="requests/new/pickup-drop" element={<CreateRequestPage />} />
+        <Route path="requests/new/pickup-drop" element={<Navigate to="/customer/requests/new" replace />} />
         <Route path="requests/:requestId" element={<DeliveryDetailPage />} />
         <Route path="notifications" element={<NotificationsPage />} />
         <Route path="*" element={<Navigate to="/customer/dashboard" replace />} />
       </Route>
       <Route path="/admin/login" element={<AdminLoginPage />} />
       <Route path="/admin" element={<AdminRoute />}>
-        <Route index element={<Navigate to="/admin/applications" replace />} />
+        <Route index element={<Navigate to="/admin/dashboard" replace />} />
+        <Route path="dashboard" element={<AdminDashboardPage />} />
         <Route path="applications" element={<AdminApplicationsPage />} />
         <Route path="applications/:partnerId" element={<AdminApplicationDetailPage />} />
         <Route path="services" element={<AdminServicesPage />} />
         <Route path="reports" element={<AdminReportsPage />} />
-        <Route path="*" element={<Navigate to="/admin/applications" replace />} />
+        <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
       </Route>
       <Route path="*" element={<NotFoundPage />} />
     </Routes>

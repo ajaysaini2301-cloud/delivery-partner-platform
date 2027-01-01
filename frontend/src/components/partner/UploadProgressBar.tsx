@@ -15,7 +15,7 @@ export default function UploadProgressBar({ progress, label = 'Uploading…' }: 
         <span>{percent !== null ? `${percent}%` : formatBytes(progress?.loaded ?? 0)}</span>
       </div>
       <div
-        className="h-2 overflow-hidden rounded-full bg-slate-100"
+        className="h-2 overflow-hidden rounded-full bg-[#F3ECE5]"
         role="progressbar"
         aria-label={label}
         aria-valuemin={0}
@@ -23,7 +23,7 @@ export default function UploadProgressBar({ progress, label = 'Uploading…' }: 
         aria-valuenow={percent ?? undefined}
       >
         <div
-          className={`h-full rounded-full bg-indigo-600 transition-[width] duration-200 ${percent === null ? 'w-1/3 animate-pulse' : ''}`}
+          className={`h-full rounded-full bg-[#F25C05] transition-[width] duration-200 ${percent === null ? 'w-1/3 animate-pulse' : ''}`}
           style={percent !== null ? { width: `${percent}%` } : undefined}
         />
       </div>

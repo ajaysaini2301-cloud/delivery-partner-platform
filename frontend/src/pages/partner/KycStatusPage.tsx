@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import KycStatusBadge from '../../components/partner/KycStatusBadge'
 import type { KycStatus, PartnerKycResponse } from '../../types/partner'
 import {
@@ -12,9 +13,9 @@ type StepState = 'complete' | 'current' | 'pending' | 'attention' | 'danger'
 
 const STEP_MARKER_STYLES: Record<StepState, string> = {
   complete: 'bg-emerald-100 text-emerald-800',
-  current: 'bg-indigo-100 text-indigo-800',
-  pending: 'bg-slate-100 text-slate-500',
-  attention: 'bg-orange-100 text-orange-800',
+  current: 'bg-[#FFF1E4] text-[#C2410C]',
+  pending: 'bg-stone-100 text-stone-500',
+  attention: 'bg-amber-100 text-amber-800',
   danger: 'bg-rose-100 text-rose-800',
 }
 
@@ -54,7 +55,7 @@ function statusSummary(status: KycStatus): string {
 
 function nextStepText(data: PartnerKycResponse): string {
   if (data.status === 'approved') {
-    return 'Your KYC is approved. Open the Profile tab to switch your active role to Delivery Partner and start accepting deliveries.'
+    return 'Your KYC is approved. Open the Profile tab to switch your active role to Delivery Partner and start accepting deliveries. You can review or update your service in My Service.'
   }
   if (data.status === 'rejected') {
     return 'This decision is final. Contact support if you believe it needs correction.'
@@ -63,7 +64,7 @@ function nextStepText(data: PartnerKycResponse): string {
     return 'Open KYC documents, upload the requested replacement documents, then resubmit for review.'
   }
   if (data.status === 'submitted' || data.status === 'under_review') {
-    return 'No action is needed right now. Updates appear here when the review status changes.'
+    return 'No action is needed on KYC right now. You can add or update your service in My Service — the admin reviews KYC and service together, and approving the application approves both. Updates appear here when the review status changes.'
   }
   if (!data.profile_complete) {
     return 'Complete your partner profile and upload a profile photo to prepare for KYC submission.'
@@ -117,13 +118,13 @@ export function PartnerKycStatusSection({
     <div className="space-y-6">
       <section
         aria-labelledby="current-kyc-status-title"
-        className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+        className="rounded-2xl border border-[#F1E8DF] bg-white p-5 shadow-[0_4px_20px_rgba(120,72,30,0.05)]"
       >
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h2
               id="current-kyc-status-title"
-              className="text-xs font-semibold uppercase tracking-wide text-slate-500"
+              className="text-xs font-semibold uppercase tracking-wide text-[#C2410C]"
             >
               Current KYC status
             </h2>
@@ -152,7 +153,7 @@ export function PartnerKycStatusSection({
               type="button"
               disabled={refreshing}
               onClick={onRefresh}
-              className="mt-3 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+              className="mt-3 rounded-xl border border-[#EFE5DA] bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-[#FFF8F1] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {refreshing ? 'Refreshing…' : 'Refresh status'}
             </button>
@@ -167,8 +168,8 @@ export function PartnerKycStatusSection({
               aria-labelledby="latest-review-title"
               className={`rounded-2xl border p-5 ${
                 data.latest_review.to_status === 'resubmission_required'
-                  ? 'border-orange-300 bg-orange-50'
-                  : 'border-slate-200 bg-white shadow-sm'
+                  ? 'border-orange-300 bg-[#FFF8F1]'
+                  : 'border-[#F1E8DF] bg-white shadow-[0_4px_20px_rgba(120,72,30,0.05)]'
               }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -203,7 +204,7 @@ export function PartnerKycStatusSection({
                   <button
                     type="button"
                     onClick={onOpenDocuments}
-                    className="mt-4 inline-flex rounded-xl bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800 focus:outline-none focus:ring-4 focus:ring-indigo-200"
+                    className="mt-4 inline-flex rounded-xl bg-[#F25C05] px-4 py-2 text-sm font-semibold text-white hover:bg-[#DC5200] focus:outline-none focus:ring-4 focus:ring-[#F25C05]/20"
                   >
                     Replace requested documents
                   </button>
@@ -213,7 +214,7 @@ export function PartnerKycStatusSection({
 
           <section
             aria-labelledby="kyc-progress-title"
-            className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+            className="rounded-2xl border border-[#F1E8DF] bg-white p-5 shadow-[0_4px_20px_rgba(120,72,30,0.05)]"
           >
             <h2 id="kyc-progress-title" className="font-semibold text-slate-900">
               Verification progress
@@ -307,7 +308,7 @@ export function PartnerKycStatusSection({
         <div className="space-y-6">
           <section
             aria-labelledby="kyc-documents-summary-title"
-            className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+            className="rounded-2xl border border-[#F1E8DF] bg-white p-5 shadow-[0_4px_20px_rgba(120,72,30,0.05)]"
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 id="kyc-documents-summary-title" className="font-semibold text-slate-900">
@@ -316,12 +317,12 @@ export function PartnerKycStatusSection({
               <button
                 type="button"
                 onClick={onOpenDocuments}
-                className="text-sm font-semibold text-indigo-700 hover:underline focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="rounded-md text-sm font-semibold text-[#F25C05] hover:text-[#C2410C] hover:underline focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30"
               >
                 Manage documents
               </button>
             </div>
-            <ul className="mt-4 divide-y divide-slate-100">
+            <ul className="mt-4 divide-y divide-[#F3ECE5]">
               {data.supported_document_types.map((documentType) => {
                 const required = data.required_document_types.includes(documentType)
                 const document = data.documents.find((item) => item.document_type === documentType)
@@ -353,7 +354,7 @@ export function PartnerKycStatusSection({
                         Received
                       </span>
                     ) : (
-                      <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
+                      <span className="rounded-full bg-stone-100 px-2.5 py-1 text-xs font-semibold text-stone-600">
                         Not provided
                       </span>
                     )}
@@ -365,7 +366,7 @@ export function PartnerKycStatusSection({
 
           <section
             aria-labelledby="next-steps-title"
-            className="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-5"
+            className="rounded-2xl border border-orange-200 bg-[#FFF8F1] p-5"
           >
             <h2 id="next-steps-title" className="font-semibold text-slate-900">
               Next steps
@@ -376,7 +377,7 @@ export function PartnerKycStatusSection({
                 <button
                   type="button"
                   onClick={onOpenProfile}
-                  className="rounded-xl bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800 focus:outline-none focus:ring-4 focus:ring-indigo-200"
+                  className="rounded-xl bg-[#F25C05] px-4 py-2 text-sm font-semibold text-white hover:bg-[#DC5200] focus:outline-none focus:ring-4 focus:ring-[#F25C05]/20"
                 >
                   Open profile
                 </button>
@@ -384,10 +385,10 @@ export function PartnerKycStatusSection({
               <button
                 type="button"
                 onClick={onOpenDocuments}
-                className={`rounded-xl px-4 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                className={`rounded-xl px-4 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 ${
                   !data.profile_complete
-                    ? 'border border-indigo-200 bg-white text-indigo-800 hover:bg-indigo-50'
-                    : 'bg-indigo-700 text-white hover:bg-indigo-800 focus:ring-4 focus:ring-indigo-200'
+                    ? 'border border-orange-200 bg-white text-[#C2410C] hover:bg-[#FFF1E4]'
+                    : 'bg-[#F25C05] text-white hover:bg-[#DC5200] focus:ring-4 focus:ring-[#F25C05]/20'
                 }`}
               >
                 {data.can_submit ? 'Submit KYC' : 'Open KYC documents'}
@@ -396,10 +397,20 @@ export function PartnerKycStatusSection({
                 <button
                   type="button"
                   onClick={onOpenProfile}
-                  className="rounded-xl bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800 focus:outline-none focus:ring-4 focus:ring-indigo-200"
+                  className="rounded-xl bg-[#F25C05] px-4 py-2 text-sm font-semibold text-white hover:bg-[#DC5200] focus:outline-none focus:ring-4 focus:ring-[#F25C05]/20"
                 >
                   Profile & role activation
                 </button>
+              )}
+              {['submitted', 'under_review', 'resubmission_required', 'approved'].includes(
+                data.status,
+              ) && (
+                <Link
+                  to="/partner/service"
+                  className="rounded-xl border border-orange-200 bg-white px-4 py-2 text-sm font-semibold text-[#C2410C] hover:bg-[#FFF1E4] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30"
+                >
+                  Open My Service
+                </Link>
               )}
             </div>
           </section>

@@ -20,9 +20,21 @@ export interface Timing {
 export interface AvailabilityResponse {
   status: AvailabilityStatus
   stored_status: 'offline' | 'online'
+  online: boolean
+  work_status: 'available' | 'busy'
+  stored_work_status: 'available' | 'busy'
   status_changed_at?: string
   location: { latitude: number; longitude: number; updated_at: string; is_fresh: boolean } | null
   location_fresh_minutes: number
+  schedule: WorkSchedule
+}
+
+export interface WorkSchedule {
+  enabled: boolean
+  working_days: number[]
+  start_time: string
+  end_time: string
+  timezone: 'Asia/Kolkata'
 }
 
 export interface NearbyPartner {
@@ -43,12 +55,61 @@ export interface PartnerCard {
   price_amount: string | null
   price_unit: string | null
   working_hours: string | null
+  service_radius_km: number | null
+  city: string | null
+  state: string | null
+  partner_since: string | null
+  working_days: number[]
+  start_time: string | null
+  end_time: string | null
+  availability_status: 'available' | 'working' | 'offline'
+  online?: boolean
+  work_status?: 'available' | 'busy'
+  recent_reviews: Array<{ rating: number; comment: string | null; created_at: string | null }>
   capabilities: { vehicle_type?: string; max_load_kg?: number }
   service_approved: boolean
   rating_avg: number | null
   rating_count: number
   completed_jobs: number
   kyc_verified: boolean
+  has_profile_photo: boolean
+}
+
+export type ServicePartnerSort = 'nearby' | 'fee_asc' | 'fee_desc' | 'best_profile' | 'best_reviews'
+
+/** A Partner offering the request's selected service, with eligibility for single selection. */
+export interface ServicePartnerItem extends PartnerCard {
+  partner_id: number
+  display_name: string
+  distance_km: number | null
+  selectable: boolean
+  ineligible_reason: string | null
+  offer_status: OfferStatus | null
+}
+
+export interface ServicePartnerActiveOffer {
+  offer_id: number
+  partner_id: number
+  partner_name: string
+  status: OfferStatus
+  expires_at: string | null
+}
+
+export interface ServicePartnersResponse {
+  request_id: number
+  service_mode: ServiceMode
+  service_label: string
+  service_key: string
+  service_name: string
+  radius_km: number | null
+  sort: ServicePartnerSort
+  active_offer: ServicePartnerActiveOffer | null
+  partners: ServicePartnerItem[]
+}
+
+export interface ServicePartnerSelectionResult {
+  offer_id: number
+  request: DeliveryDetail
 }
 
 export interface SendLimits {
@@ -115,6 +176,12 @@ export interface DeliveryEvent {
   created_at: string
 }
 
+export interface RequestAttachment {
+  id: number
+  mime_type: string
+  file_name: string
+}
+
 export interface DeliveryDetail {
   id: number
   status: DeliveryStatus
@@ -160,6 +227,7 @@ export interface DeliveryDetail {
   counterpart: { id: number; name: string } | null
   agreement: AgreementState | null
   review: ReviewInfo | null
+  attachments: RequestAttachment[]
   allowed_actions: string[]
   action_requirements: Record<string, 'reason_required'>
   pickup_latitude?: number
@@ -173,6 +241,20 @@ export interface DeliveryDetail {
   send_limits?: SendLimits
   price_history: PriceHistoryItem[]
   events: DeliveryEvent[]
+}
+
+export interface PartnerConversation {
+  request_id: number
+  customer_id: number
+  customer_name: string
+  title: string
+  status: DeliveryStatus
+  engagement_mode: EngagementMode
+  last_message: string
+  last_message_at: string
+  last_message_mine: boolean
+  can_send: boolean
+  has_job_access: boolean
 }
 
 export interface DeliverySummary {
@@ -237,9 +319,11 @@ export interface PartnerOffer {
   quote_amount: string | null
   message: string | null
   interested_at: string | null
+  attachments?: RequestAttachment[]
 }
 
 export interface PartnerOfferDetail extends PartnerOffer {
+  attachments: RequestAttachment[]
   can_accept: boolean
   can_decline: boolean
   can_withdraw_interest: boolean

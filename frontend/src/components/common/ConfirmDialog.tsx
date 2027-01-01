@@ -71,7 +71,7 @@ function ConfirmDialog({
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
         tabIndex={-1}
-        className="relative w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_24px_70px_rgba(15,23,42,0.25)] outline-none sm:p-6"
+        className="relative w-full max-w-md rounded-2xl border border-[#F1E8DF] bg-white p-5 shadow-[0_24px_70px_rgba(120,72,30,0.18)] outline-none sm:p-6"
       >
         <h2 id={titleId} className="text-lg font-extrabold tracking-tight text-slate-900">
           {title}
@@ -90,7 +90,7 @@ function ConfirmDialog({
               rows={2}
               placeholder={reason.placeholder}
               disabled={busy}
-              className="mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-normal text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#F25C05] focus:ring-4 focus:ring-[#F25C05]/15 disabled:bg-slate-50"
+              className="mt-1 block w-full rounded-xl border border-[#EFE5DA] bg-white px-3.5 py-2.5 text-sm font-normal text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#F25C05] focus:ring-4 focus:ring-[#F25C05]/15 disabled:bg-[#FAF7F3]"
             />
           </label>
         )}
@@ -106,7 +106,7 @@ function ConfirmDialog({
             type="button"
             disabled={busy}
             onClick={onClose}
-            className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-4 focus:ring-slate-200 disabled:cursor-not-allowed disabled:opacity-60"
+            className="rounded-xl border border-[#EFE5DA] bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-[#FFF8F1] focus:outline-none focus:ring-4 focus:ring-[#F25C05]/20 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {cancelLabel}
           </button>

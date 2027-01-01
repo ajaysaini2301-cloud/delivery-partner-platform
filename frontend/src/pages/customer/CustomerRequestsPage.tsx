@@ -25,7 +25,7 @@ function CustomerRequestsPage() {
         </Link>
       </header>
 
-      <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_2px_10px_rgba(15,23,42,0.04)] sm:p-5">
+      <section className="rounded-2xl border border-[#F1E8DF] bg-white p-4 shadow-[0_4px_20px_rgba(120,72,30,0.05)] sm:p-5">
         <StatusFilterList
           tone="customer"
           load={customerService.listRequests}

@@ -24,7 +24,7 @@ The Vite development server listens on `http://127.0.0.1:5173` and proxies `/api
 
 API errors use JSON with a stable machine-readable code, for example `{"error":"unauthenticated"}`. Expected route and validation errors keep their specific codes. Flask HTTP errors are returned as JSON codes such as `not_found`; unexpected failures return `{"error":"internal_server_error"}` without database or provider details. Clients should use the HTTP status and error code rather than display internal exception text.
 
-Multipart requests have a global 7 MB request ceiling (`MAX_CONTENT_LENGTH`) and tighter per-file limits in the upload services; oversized request bodies return `413`, with upload validation-specific codes such as `file_too_large` or `request_entity_too_large`.
+Multipart requests have a global 11 MB request ceiling (`MAX_CONTENT_LENGTH`) and tighter per-file limits in the upload services; oversized request bodies return `413`, with upload validation-specific codes such as `file_too_large` or `request_entity_too_large`.
 
 For a quick unauthenticated API check, request `http://127.0.0.1:5000/api/auth/me` directly or `http://127.0.0.1:5173/api/auth/me` through the Vite proxy. A `401 unauthenticated` response is expected without a session. The root `/` route is not an API health endpoint and may return 404.
 

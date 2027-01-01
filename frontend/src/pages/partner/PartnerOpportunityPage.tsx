@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { getApiError } from '../../api'
 import ChatPanel from '../../components/delivery/ChatPanel'
+import RequestAttachmentGallery from '../../components/delivery/RequestAttachmentGallery'
 import { ErrorCard, LoadingCard } from '../../components/partner/Feedback'
 import { usePolling } from '../../hooks/usePolling'
 import { partnerJobService } from '../../services/deliveryService'
@@ -14,13 +15,13 @@ import {
   formatMoney,
 } from '../../utils/deliveryPresentation'
 
-const card = 'rounded-2xl border border-slate-200 bg-white p-5 shadow-sm'
+const card = 'rounded-2xl border border-[#F1E8DF] bg-white p-5 shadow-[0_4px_20px_rgba(120,72,30,0.05)]'
 const input =
-  'mt-1 block w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200'
+  'mt-1 block w-full rounded-xl border border-[#EFE5DA] bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#F25C05] focus:ring-4 focus:ring-[#F25C05]/15'
 const primary =
-  'rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-800 focus:outline-none focus:ring-4 focus:ring-indigo-200 disabled:cursor-not-allowed disabled:opacity-60'
+  'rounded-xl bg-[#F25C05] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#DC5200] focus:outline-none focus:ring-4 focus:ring-[#F25C05]/20 disabled:cursor-not-allowed disabled:opacity-60'
 const secondary =
-  'rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-60'
+  'rounded-xl border border-[#EFE5DA] bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-[#FFF8F1] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 disabled:cursor-not-allowed disabled:opacity-60'
 
 function PartnerOpportunityPage() {
   const params = useParams()
@@ -79,7 +80,7 @@ function PartnerOpportunityPage() {
 
   return (
     <div className="space-y-5">
-      <Link to="/partner/offers" className="text-sm font-semibold text-indigo-700 hover:underline">
+      <Link to="/partner/offers" className="text-sm font-semibold text-[#C2410C] hover:text-[#9A3412] hover:underline focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30">
         ← Back to offers
       </Link>
       <section className={card}>
@@ -91,11 +92,12 @@ function PartnerOpportunityPage() {
             </p>
             <h1 className="mt-1 text-xl font-semibold text-slate-900">{data.title}</h1>
           </div>
-          <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-800">
+          <span className="rounded-full bg-[#FFF1E4] px-2.5 py-1 text-xs font-semibold text-[#C2410C]">
             {OFFER_STATUS_LABELS[data.offer_status] ?? data.offer_status}
           </span>
         </div>
         <p className="mt-3 whitespace-pre-wrap text-sm text-slate-700">{data.details}</p>
+        <RequestAttachmentGallery requestId={data.request_id} attachments={data.attachments ?? []} />
         <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
           <div>
             <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Area</dt>
@@ -134,7 +136,7 @@ function PartnerOpportunityPage() {
       )}
 
       {data.offer_status === 'standby' && (
-        <p className="rounded-xl bg-sky-50 px-4 py-3 text-sm text-sky-800">
+        <p className="rounded-xl border border-orange-200 bg-[#FFF8F1] px-4 py-3 text-sm text-[#9A3412]">
           The customer is currently talking terms with another partner. You stay on standby and can be selected if that does not work out.
         </p>
       )}
@@ -177,7 +179,7 @@ function PartnerOpportunityPage() {
       )}
 
       {!data.can_accept && !data.is_connected && data.offer_status !== 'standby' && (
-        <p className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">This request is no longer open to you.</p>
+        <p className="rounded-xl border border-[#F1E8DF] bg-[#FAF7F3] px-4 py-3 text-sm text-slate-600">This request is no longer open to you.</p>
       )}
 
       {interested && (

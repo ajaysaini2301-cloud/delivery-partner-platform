@@ -6,7 +6,7 @@ from flask import Blueprint, g, jsonify, request, send_file
 
 from app.services import partner_profile_service
 from app.services.partner_profile_service import PartnerProfileError
-from app.utils.route_guards import require_partner_onboarding
+from app.utils.route_guards import require_authenticated, require_partner_onboarding
 from app.utils.upload_validation import (
     MAX_PROFILE_PHOTO_BYTES,
     UploadValidationError,
@@ -14,6 +14,7 @@ from app.utils.upload_validation import (
 )
 
 partner_profile_bp = Blueprint("partner_profile", __name__, url_prefix="/api/partner/profile")
+partner_public_bp = Blueprint("partner_public", __name__, url_prefix="/api/partners")
 
 
 def _error(code: str, status: int):
@@ -73,5 +74,24 @@ def get_photo():
         max_age=0,
     )
     response.headers["Cache-Control"] = "private, no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@partner_public_bp.get("/<int:partner_id>/photo")
+@require_authenticated
+def get_public_photo(partner_id: int):
+    try:
+        data, mime_type = partner_profile_service.get_public_profile_photo(partner_id)
+    except PartnerProfileError as exc:
+        return _error(exc.code, exc.status)
+    response = send_file(
+        BytesIO(data),
+        mimetype=mime_type,
+        as_attachment=False,
+        download_name="profile-photo",
+        max_age=0,
+    )
+    response.headers["Cache-Control"] = "private, max-age=300"
     response.headers["X-Content-Type-Options"] = "nosniff"
     return response

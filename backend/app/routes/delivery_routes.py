@@ -4,8 +4,9 @@ Handlers stay thin: authorization via route guards, business rules in services.
 """
 
 from functools import wraps
+from io import BytesIO
 
-from flask import Blueprint, g, jsonify, request
+from flask import Blueprint, g, jsonify, request, send_file
 
 from app.services import (
     availability_service,
@@ -18,6 +19,11 @@ from app.services import (
 from app.services.authorization import AuthError
 from app.services.delivery_common import DeliveryError
 from app.utils.route_guards import require_approved_partner, require_authenticated, require_customer
+from app.utils.upload_validation import (
+    MAX_REQUEST_ATTACHMENT_BYTES,
+    UploadValidationError,
+    read_bounded_stream,
+)
 
 availability_bp = Blueprint("availability", __name__, url_prefix="/api/partner")
 customer_bp = Blueprint("customer_requests", __name__, url_prefix="/api/customer")
@@ -68,6 +74,13 @@ def set_availability():
     return availability_service.set_availability(g.account, _body())
 
 
+@availability_bp.put("/work-schedule")
+@require_approved_partner
+@_respond
+def save_work_schedule():
+    return availability_service.save_work_schedule(g.account, _body())
+
+
 @availability_bp.put("/location")
 @require_approved_partner
 @_respond
@@ -76,6 +89,13 @@ def update_location():
 
 
 # ---- Customer
+@customer_bp.get("/services")
+@require_customer
+@_respond
+def service_options():
+    return catalog_service.service_options(g.account, request.args.get("service_mode"))
+
+
 @customer_bp.get("/services/search")
 @require_customer
 @_respond
@@ -110,6 +130,24 @@ def list_requests():
     return delivery_service.list_customer_requests(
         g.account, request.args.get("status"), request.args.get("limit"), request.args.get("offset")
     )
+
+
+@customer_bp.post("/requests/<int:request_id>/attachments")
+@require_customer
+def upload_request_attachment(request_id: int):
+    upload = request.files.get("attachment")
+    if upload is None or not upload.filename:
+        return jsonify({"error": "attachment_required"}), 400
+    try:
+        data = read_bounded_stream(upload.stream, MAX_REQUEST_ATTACHMENT_BYTES)
+        payload = delivery_service.add_request_attachment(
+            g.account, request_id, data, upload.filename, upload.mimetype
+        )
+    except (DeliveryError, UploadValidationError) as exc:
+        return jsonify({"error": exc.code}), exc.status
+    response = jsonify(payload)
+    response.headers["Cache-Control"] = "private, no-store"
+    return response, 201
 
 
 @customer_bp.post("/requests/<int:request_id>/offers")
@@ -147,6 +185,20 @@ def request_matches(request_id: int):
     return delivery_service.get_matches(g.account, request_id, request.args.get("radius_km"))
 
 
+@customer_bp.get("/requests/<int:request_id>/partners")
+@require_customer
+@_respond
+def service_partners(request_id: int):
+    return delivery_service.list_service_partners(g.account, request_id, request.args)
+
+
+@customer_bp.post("/requests/<int:request_id>/select-partner")
+@require_customer
+@_respond
+def select_service_partner(request_id: int):
+    return delivery_service.select_service_partner(g.account, request_id, _body())
+
+
 @customer_bp.post("/requests/<int:request_id>/send")
 @require_customer
 @_respond
@@ -159,6 +211,13 @@ def send_to_partners(request_id: int):
 @_respond
 def select_partner(request_id: int):
     return service_request_service.select_partner(g.account, request_id, _body())
+
+
+@customer_bp.post("/requests/<int:request_id>/offers/<int:offer_id>/remove")
+@require_customer
+@_respond
+def remove_offer(request_id: int, offer_id: int):
+    return service_request_service.remove_pending_offer(g.account, request_id, offer_id)
 
 
 @customer_bp.post("/requests/<int:request_id>/confirm-completion")
@@ -278,12 +337,32 @@ def fail(request_id: int):
     return delivery_service.report_failure(g.account, request_id, _body())
 
 
+@partner_jobs_bp.get("/conversations")
+@require_approved_partner
+@_respond
+def list_conversations():
+    return message_service.list_partner_conversations(g.account)
+
+
 # ---- Shared by both parties of a delivery (participation enforced in the service)
 @deliveries_bp.get("/<int:request_id>")
 @require_authenticated
 @_respond
 def get_delivery(request_id: int):
     return delivery_service.get_delivery(g.account, request_id)
+
+
+@deliveries_bp.get("/<int:request_id>/attachments/<int:attachment_id>")
+@require_authenticated
+def get_request_attachment(request_id: int, attachment_id: int):
+    try:
+        data, mime_type = delivery_service.get_request_attachment(g.account, request_id, attachment_id)
+    except DeliveryError as exc:
+        return jsonify({"error": exc.code}), exc.status
+    response = send_file(BytesIO(data), mimetype=mime_type, as_attachment=False, max_age=0)
+    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
 
 
 @deliveries_bp.post("/<int:request_id>/price")

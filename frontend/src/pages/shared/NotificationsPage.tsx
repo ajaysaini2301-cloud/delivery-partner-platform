@@ -7,7 +7,8 @@ import { SHARED_POLL_KEYS, useSharedPolling } from '../../context/SharedPolling'
 import { notificationService } from '../../services/deliveryService'
 import { deliveryErrorMessage, formatDateTime } from '../../utils/deliveryPresentation'
 
-const PARTNER_OFFER_EVENTS = ["new_offer", "partner_released", "reservation_expired"]
+const PARTNER_OFFER_EVENTS = ["new_offer", "partner_released", "reservation_expired", "offer_removed"]
+const PARTNER_MESSAGE_EVENT = "new_message"
 
 function NotificationsPage() {
   const location = useLocation()
@@ -62,7 +63,7 @@ function NotificationsPage() {
           className={
             isCustomer
               ? 'rounded-xl border border-orange-200 bg-white px-3.5 py-2 text-sm font-bold text-[#C2410C] transition hover:bg-[#FFF7ED] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 disabled:opacity-50'
-              : 'rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50'
+              : 'rounded-xl border border-[#EFE5DA] bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-[#FFF8F1] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 disabled:opacity-50'
           }
         >
           Mark all as read
@@ -88,7 +89,7 @@ function NotificationsPage() {
           className={
             isCustomer
               ? 'flex flex-col items-center gap-2 rounded-2xl border border-dashed border-orange-200 bg-[#FFF9F4] px-5 py-10 text-center'
-              : 'rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-10 text-center text-sm text-slate-500'
+              : 'rounded-2xl border border-dashed border-[#EFE5DA] bg-[#FFF9F4] px-5 py-10 text-center text-sm text-slate-500'
           }
         >
           {isCustomer && (
@@ -107,12 +108,12 @@ function NotificationsPage() {
             key={item.id}
             className={
               isCustomer
-                ? `rounded-2xl border p-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)] ${
+                ? `rounded-2xl border p-4 shadow-[0_4px_20px_rgba(120,72,30,0.05)] ${
                     item.is_read
-                      ? 'border-slate-200/80 bg-white'
+                      ? 'border-[#F1E8DF] bg-white'
                       : 'border-orange-200 bg-[#FFF9F4]'
                   }`
-                : `rounded-2xl border p-4 ${item.is_read ? 'border-slate-200 bg-white' : 'border-indigo-200 bg-indigo-50'}`
+                : `rounded-2xl border p-4 shadow-[0_4px_20px_rgba(120,72,30,0.05)] ${item.is_read ? 'border-[#F1E8DF] bg-white' : 'border-orange-200 bg-[#FFF8F1]'}`
             }
           >
             <div className="flex items-start gap-3">
@@ -142,7 +143,9 @@ function NotificationsPage() {
                     to={
                       !isCustomer && PARTNER_OFFER_EVENTS.includes(item.event_type)
                         ? '/partner/offers'
-                        : `${detailBase}/${item.request_id}`
+                        : !isCustomer && item.event_type === PARTNER_MESSAGE_EVENT
+                          ? `/partner/messages/${item.request_id}`
+                          : `${detailBase}/${item.request_id}`
                     }
                     onClick={() => {
                       void notificationService
@@ -153,14 +156,16 @@ function NotificationsPage() {
                     className={
                       isCustomer
                         ? 'mt-2 inline-flex items-center gap-1 text-sm font-bold text-[#C2410C] hover:underline'
-                        : 'mt-2 inline-block text-sm font-semibold text-indigo-700 hover:underline'
+                        : 'mt-2 inline-block text-sm font-semibold text-[#C2410C] hover:underline'
                     }
                   >
                     {isCustomer
                       ? `View order #DP${item.request_id}`
                       : PARTNER_OFFER_EVENTS.includes(item.event_type)
                         ? 'View offers'
-                        : `View job #${item.request_id}`}
+                        : item.event_type === PARTNER_MESSAGE_EVENT
+                          ? 'Open chat'
+                          : `View job #${item.request_id}`}
                     {isCustomer && <CustomerIcon name="chevron-right" className="h-3.5 w-3.5" />}
                   </Link>
                 )}

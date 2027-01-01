@@ -9,6 +9,7 @@ start of each operation so no background scheduler is required.
 
 from __future__ import annotations
 
+import hashlib
 import hmac
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -27,6 +28,7 @@ from app.services.delivery_common import (
     first_name,
     haversine,
     iso,
+    location_fresh_minutes,
     money,
     negotiation_max_rounds,
     notify,
@@ -37,12 +39,21 @@ from app.services.delivery_common import (
     reservation_minutes,
 )
 from app.utils.db_connection import get_db_connection
+from app.utils.upload_storage import (
+    PrivateStorageError,
+    delete_private_file,
+    read_private_file,
+    save_private_file,
+)
+from app.utils.upload_validation import validate_request_attachment
 
 MAX_SELECTED_PARTNERS = 5
 MAX_BROADCAST_PARTNERS = 10
 MAX_ACTIVE_REQUESTS = 5
 MAX_CODE_ATTEMPTS = 10
 LIST_PAGE_MAX = 50
+MAX_REQUEST_ATTACHMENTS = 5
+REQUEST_ATTACHMENT_EDITABLE_STATUSES = ("open", "reserved")
 ALL_STATUSES = ("open", "reserved", "confirmed", "picked_up", "in_progress", "completion_submitted",
                 "completed", "cancelled", "expired", "failed")
 CUSTOMER_ACTIVE_STATUSES = ("open",) + ENGAGED_STATUSES
@@ -367,6 +378,7 @@ def _serialize(conn, request: dict, role: str) -> dict:
         "counterpart": counterpart,
         "agreement": agreement,
         "review": review,
+        "attachments": request_attachments(conn, request["id"]),
     }
     show_location = role == "customer" or request["status"] in ENGAGED_STATUSES + ("completed", "failed")
     if show_location:
@@ -403,7 +415,7 @@ def _serialize(conn, request: dict, role: str) -> dict:
              "partner": cards.get(pid)}
             for oid, pid, name, status, source, dist, exp, quote, message, interested in offers
         ]
-        ctx["has_interested"] = any(o["status"] == "interested" for o in payload["offers"])
+        ctx["has_interested"] = any(o["status"] in ("interested", "pending") for o in payload["offers"])
         ctx["has_threads"] = any(o["status"] in ("interested", "standby") for o in payload["offers"])
         live = sum(1 for o in payload["offers"] if o["status"] in ("pending", "interested", "standby"))
         payload["send_limits"] = send_limits(request, live)
@@ -738,23 +750,121 @@ def create_request(account: AccountContext, data: object) -> dict:
                         product_notes, pickup_address, pickup_latitude,
                         pickup_longitude, drop_address, drop_latitude, drop_longitude, timing_mode,
                         within_minutes, scheduled_at, pricing_mode, initial_price, current_price,
-                        broadcast_radius_km, expires_at, service_key, service_name)
-                   VALUES (%s,'instant','route',%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
+                        broadcast_radius_km, expires_at, service_key, service_name, assignment_mode)
+                   VALUES (%s,'instant','route',%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
                 (account.user_id, description, notes, pickup_address, pickup_lat, pickup_lon,
                  drop_address, drop_lat, drop_lon, timing_mode, within, scheduled_at, pricing_mode, price, price,
                  radius, expires_at, None if selected is None else selected["service_key"],
-                 None if selected is None else selected["service_name"]),
+                 None if selected is None else selected["service_name"],
+                 "single" if selected is not None else None),
             ).fetchone()[0]
             record_event(conn, request_id, account.user_id, "request_created", {})
-            if selected is not None:
-                auto_send_service_offers(conn, account, load(conn, request_id, lock=True))
-            elif send_mode is not None:
+            if selected is None and send_mode is not None:
                 send_in_transaction(conn, account, load(conn, request_id, lock=True), send_mode,
                                     data.get("partner_ids"), data.get("radius_km"))
         return _serialize(conn, load(conn, request_id), "customer")
 
 
 CREATE_SEND_MODES = {"single": "single", "selected": "multiple", "open": "broadcast"}
+
+
+# --------------------------------------------------------------------------- request attachments
+def _attachment_name(filename: str | None) -> str:
+    raw = (filename or "").replace("\\", "/").rsplit("/", 1)[-1].strip()
+    return (raw or "attachment")[:255]
+
+
+def request_attachments(conn, request_id: int) -> list[dict]:
+    rows = conn.execute(
+        """SELECT id, mime_type, file_name FROM delivery_request_attachments
+           WHERE request_id = %s ORDER BY sort_order, id""",
+        (request_id,),
+    ).fetchall()
+    return [{"id": attachment_id, "mime_type": mime_type, "file_name": file_name}
+            for attachment_id, mime_type, file_name in rows]
+
+
+def add_request_attachment(
+    account: AccountContext,
+    request_id: int,
+    data: bytes,
+    filename: str | None,
+    declared_mime: str | None,
+) -> dict:
+    validated = validate_request_attachment(data, filename, declared_mime)
+    content = bytes(data)
+    file_sha256 = hashlib.sha256(content).hexdigest()
+    file_name = _attachment_name(filename)
+    new_key = None
+    try:
+        new_key = save_private_file("request-attachments", content, validated.extension)
+        with get_db_connection() as conn:
+            with conn.transaction():
+                sweep(conn)
+                request = load(conn, request_id, lock=True)
+                if request["customer_id"] != account.user_id:
+                    raise DeliveryError("request_not_found", 404)
+                if request["status"] not in REQUEST_ATTACHMENT_EDITABLE_STATUSES:
+                    raise DeliveryError("request_attachments_locked", 409)
+                existing = conn.execute(
+                    "SELECT COUNT(*) FROM delivery_request_attachments WHERE request_id = %s",
+                    (request_id,),
+                ).fetchone()[0]
+                if existing >= MAX_REQUEST_ATTACHMENTS:
+                    raise DeliveryError("too_many_attachments", 409)
+                next_order = conn.execute(
+                    """SELECT COALESCE(MAX(sort_order) + 1, 0) FROM delivery_request_attachments
+                       WHERE request_id = %s""",
+                    (request_id,),
+                ).fetchone()[0]
+                attachment_id = conn.execute(
+                    """INSERT INTO delivery_request_attachments
+                           (request_id, file_storage_key, file_sha256, file_name,
+                            mime_type, file_size_bytes, sort_order)
+                       VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id""",
+                    (request_id, new_key, file_sha256, file_name,
+                     validated.mime_type, len(content), next_order),
+                ).fetchone()[0]
+                return {
+                    "attachment": {"id": attachment_id, "mime_type": validated.mime_type, "file_name": file_name},
+                    "attachments": request_attachments(conn, request_id),
+                }
+    except Exception:
+        if new_key:
+            delete_private_file(new_key)
+        raise
+
+
+def get_request_attachment(account: AccountContext, request_id: int, attachment_id: int) -> tuple[bytes, str]:
+    """Serve a request attachment to the owning Customer or a Partner who can see the request."""
+    with get_db_connection() as conn:
+        with conn.transaction():
+            sweep(conn)
+        row = conn.execute(
+            """SELECT a.file_storage_key, a.mime_type, r.customer_id, r.partner_id
+               FROM delivery_request_attachments a
+               JOIN delivery_requests r ON r.id = a.request_id
+               WHERE a.id = %s AND a.request_id = %s""",
+            (attachment_id, request_id),
+        ).fetchone()
+        if row is None:
+            raise DeliveryError("attachment_not_found", 404)
+        storage_key, mime_type, customer_id, partner_id = row
+        allowed = account.user_id in (customer_id, partner_id)
+        if not allowed:
+            allowed = conn.execute(
+                """SELECT 1 FROM delivery_offers
+                   WHERE request_id = %s AND partner_id = %s
+                     AND status IN ('pending', 'interested', 'standby', 'accepted')
+                   LIMIT 1""",
+                (request_id, account.user_id),
+            ).fetchone() is not None
+        if not allowed:
+            raise DeliveryError("attachment_not_found", 404)
+    try:
+        return read_private_file(storage_key), mime_type
+    except PrivateStorageError as exc:
+        raise DeliveryError("attachment_unavailable", 404) from exc
 
 
 def parse_create_send_mode(data: dict) -> str | None:
@@ -844,6 +954,107 @@ def get_matches(account: AccountContext, request_id: int, radius_raw) -> dict:
         live = live_offer_count(conn, request_id)
     return {"radius_km": radius, "service_mode": catalog_service.mode_for(request["location_model"]),
             "send_limits": send_limits(request, live), "partners": items}
+
+
+def list_service_partners(account: AccountContext, request_id: int, args) -> dict:
+    """List Partners providing the request's service with distance, statuses and filters."""
+    args = args or {}
+    with get_db_connection() as conn:
+        with conn.transaction():
+            sweep(conn)
+        request = load(conn, request_id)
+        if request["customer_id"] != account.user_id:
+            raise DeliveryError("request_not_found", 404)
+        if request["service_key"] is None:
+            raise DeliveryError("service_not_selected", 409)
+        return catalog_service.service_partners_for_request(
+            conn, request, args.get("max_distance_km"), args.get("sort")
+        )
+
+
+def _service_distance(conn, request: dict, partner_id: int):
+    route = request["location_model"] == "route"
+    lat, lon = request_point(request)
+    if route:
+        fresh_lat = (
+            "CASE WHEN a.status = 'online' AND a.location_updated_at > NOW() - make_interval(mins => %(fresh)s) "
+            "THEN a.latitude END"
+        )
+        fresh_lon = (
+            "CASE WHEN a.status = 'online' AND a.location_updated_at > NOW() - make_interval(mins => %(fresh)s) "
+            "THEN a.longitude END"
+        )
+        point_lat = f"COALESCE({fresh_lat}, ps.base_latitude)"
+        point_lon = f"COALESCE({fresh_lon}, ps.base_longitude)"
+    else:
+        point_lat, point_lon = "ps.base_latitude", "ps.base_longitude"
+    distance = haversine("%(lat)s", "%(lon)s", point_lat, point_lon)
+    return conn.execute(
+        f"""SELECT {distance} AS distance_km, ps.service_radius_km
+            FROM partner_services ps LEFT JOIN partner_availability a ON a.user_id = ps.partner_id
+            WHERE ps.partner_id = %(partner)s AND ps.service_key = %(service_key)s""",
+        {"lat": lat, "lon": lon, "partner": partner_id, "service_key": request["service_key"],
+         "fresh": location_fresh_minutes()},
+    ).fetchone()
+
+
+def select_service_partner(account: AccountContext, request_id: int, data: object) -> dict:
+    """Send a service-linked request to exactly one chosen Partner (single active selection)."""
+    data = data if isinstance(data, dict) else {}
+    partner_id = data.get("partner_id")
+    if isinstance(partner_id, bool) or not isinstance(partner_id, int) or partner_id <= 0:
+        raise DeliveryError("invalid_partner_selection", 400)
+    with get_db_connection() as conn:
+        with conn.transaction():
+            sweep(conn)
+            request = load(conn, request_id, lock=True)
+            if request["customer_id"] != account.user_id:
+                raise DeliveryError("request_not_found", 404)
+            if request["status"] != "open":
+                raise DeliveryError("request_not_open", 409)
+            if request["service_key"] is None:
+                raise DeliveryError("service_not_selected", 409)
+            if request["assignment_mode"] not in (None, "single"):
+                raise DeliveryError("send_mode_locked", 409)
+            active = conn.execute(
+                """SELECT id FROM delivery_offers WHERE request_id = %s
+                   AND status IN ('pending', 'interested', 'standby') FOR UPDATE""",
+                (request_id,),
+            ).fetchone()
+            if active is not None:
+                raise DeliveryError("offer_already_active", 409)
+            existing = conn.execute(
+                "SELECT status FROM delivery_offers WHERE request_id = %s AND partner_id = %s FOR UPDATE",
+                (request_id, partner_id),
+            ).fetchone()
+            if existing is not None and existing[0] != "expired":
+                raise DeliveryError("offer_not_available", 409)
+            conn.execute("SELECT user_id FROM partner_profiles WHERE user_id = %s FOR UPDATE", (partner_id,)).fetchone()
+            error = catalog_service.eligibility_error(
+                conn, partner_id, request["location_model"], request["service_key"]
+            )
+            if error is not None:
+                raise DeliveryError("partner_not_available" if error == "service_not_active" else error, 409)
+            area = _service_distance(conn, request, partner_id)
+            if area is None or area[0] is None or float(area[0]) > float(area[1]):
+                raise DeliveryError("partner_not_available", 409)
+            distance_km = float(area[0])
+            conn.execute(
+                "UPDATE delivery_requests SET assignment_mode = 'single', updated_at = NOW() WHERE id = %s",
+                (request_id,),
+            )
+            request["assignment_mode"] = "single"
+            if not insert_offer(conn, request, partner_id, "selected", distance_km):
+                raise DeliveryError("offer_not_available", 409)
+            offer_id = conn.execute(
+                "SELECT id FROM delivery_offers WHERE request_id = %s AND partner_id = %s",
+                (request_id, partner_id),
+            ).fetchone()[0]
+            record_event(conn, request_id, account.user_id, "offers_sent", {
+                "offers_sent": 1, "assignment_mode": "single",
+                "service_name": request["service_name"], "partner_id": partner_id,
+            })
+        return {"offer_id": offer_id, "request": _serialize(conn, load(conn, request_id), "customer")}
 
 
 def send_to_partners(account: AccountContext, request_id: int, data: object) -> dict:
@@ -1080,8 +1291,10 @@ def decline_offer(account: AccountContext, offer_id: int) -> dict:
         with conn.transaction():
             sweep(conn)
             row = conn.execute(
-                """UPDATE delivery_offers SET status = 'declined', responded_at = NOW()
-                   WHERE id = %s AND partner_id = %s AND status = 'pending' RETURNING request_id""",
+                """UPDATE delivery_offers o SET status = 'declined', responded_at = NOW()
+                   FROM delivery_requests r
+                   WHERE o.request_id = r.id AND o.id = %s AND o.partner_id = %s AND o.status = 'pending'
+                   RETURNING o.request_id, r.customer_id, o.source""",
                 (offer_id, account.user_id),
             ).fetchone()
             if row is None:
@@ -1090,6 +1303,9 @@ def decline_offer(account: AccountContext, offer_id: int) -> dict:
                 ).fetchone()
                 raise DeliveryError("offer_not_available" if exists else "offer_not_found", 409 if exists else 404)
             record_event(conn, row[0], account.user_id, "offer_declined")
+            if row[2] == "selected":
+                notify(conn, row[1], row[0], "offer_declined", "Partner declined your request",
+                       f"Your request #{row[0]} is open again. Choose another partner.")
     return {"offer_id": offer_id, "status": "declined"}
 
 

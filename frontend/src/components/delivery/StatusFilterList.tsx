@@ -42,11 +42,11 @@ function StatusFilterList({
       return `rounded-full px-4 py-2 text-sm font-bold transition focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 ${
         active
           ? 'bg-[#F25C05] text-white shadow-[0_6px_16px_rgba(242,92,5,0.25)]'
-          : 'bg-slate-50 text-slate-600 hover:bg-[#FFF1E4] hover:text-[#C2410C]'
+          : 'bg-[#FAF7F3] text-slate-600 hover:bg-[#FFF1E4] hover:text-[#C2410C]'
       }`
     }
-    return `rounded-xl px-3.5 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
-      active ? 'bg-indigo-50 text-indigo-800' : 'text-slate-600 hover:bg-slate-100'
+    return `rounded-xl px-3.5 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 ${
+      active ? 'bg-[#FFF1E4] text-[#C2410C]' : 'text-slate-600 hover:bg-[#FFF8F1] hover:text-[#C2410C]'
     }`
   }
 
@@ -92,7 +92,7 @@ function StatusFilterList({
                 type="button"
                 disabled={offset === 0}
                 onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
-                className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 font-semibold disabled:opacity-50"
+                className="rounded-xl border border-[#EFE5DA] bg-white px-3.5 py-2 font-semibold hover:bg-[#FFF8F1] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 disabled:opacity-50"
               >
                 Previous
               </button>
@@ -103,7 +103,7 @@ function StatusFilterList({
                 type="button"
                 disabled={offset + PAGE_SIZE >= data.total}
                 onClick={() => setOffset(offset + PAGE_SIZE)}
-                className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 font-semibold disabled:opacity-50"
+                className="rounded-xl border border-[#EFE5DA] bg-white px-3.5 py-2 font-semibold hover:bg-[#FFF8F1] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 disabled:opacity-50"
               >
                 Next
               </button>

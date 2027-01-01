@@ -217,6 +217,60 @@ def test_profile_photo_is_owner_scoped(partner_env, test_db_connection):
         assert cursor.fetchone()[0] == "Pune"
 
 
+def test_public_partner_photo_requires_sign_in_and_approved_account(partner_env, test_db_connection):
+    partner = create_account(test_db_connection, "photo-public-p")
+    partner_client = with_session(partner_env, partner.token)
+    assert partner_client.put("/api/partner/profile", json=profile_payload()).status_code == 200
+    photo = image_bytes("PNG")
+    assert upload_photo(partner_client, photo).status_code == 200
+
+    viewer = create_account(
+        test_db_connection, "photo-public-c", roles=("customer",), active_role="customer"
+    )
+    viewer_client = with_session(partner_env, viewer.token)
+    anonymous = partner_env.test_client()
+
+    assert anonymous.get(f"/api/partners/{partner.user_id}/photo").status_code == 401
+
+    # A pending Partner's photo is not exposed to other accounts.
+    pending = viewer_client.get(f"/api/partners/{partner.user_id}/photo")
+    assert pending.status_code == 404
+    assert pending.get_json() == {"error": "profile_photo_not_found"}
+
+    with test_db_connection.cursor() as cursor:
+        cursor.execute(
+            """UPDATE partner_profiles SET kyc_status = 'approved', approval_status = 'approved'
+               WHERE user_id = %s""",
+            (partner.user_id,),
+        )
+    fetched = viewer_client.get(f"/api/partners/{partner.user_id}/photo")
+    assert fetched.status_code == 200
+    assert fetched.data == photo
+    assert fetched.mimetype == "image/png"
+    assert fetched.headers["Cache-Control"] == "private, max-age=300"
+    assert fetched.headers["X-Content-Type-Options"] == "nosniff"
+    # The Partner's own photo endpoint keeps its no-store caching.
+    own = partner_client.get("/api/partner/profile/photo")
+    assert own.data == photo and own.headers["Cache-Control"] == "private, no-store"
+
+    # An approved Partner without a photo returns 404.
+    other = create_account(test_db_connection, "photo-public-empty")
+    other_client = with_session(partner_env, other.token)
+    assert other_client.put("/api/partner/profile", json=profile_payload()).status_code == 200
+    with test_db_connection.cursor() as cursor:
+        cursor.execute(
+            """UPDATE partner_profiles SET kyc_status = 'approved', approval_status = 'approved'
+               WHERE user_id = %s""",
+            (other.user_id,),
+        )
+    assert viewer_client.get(f"/api/partners/{other.user_id}/photo").status_code == 404
+
+    # Suspended accounts are not exposed.
+    with test_db_connection.cursor() as cursor:
+        cursor.execute("UPDATE users SET account_status = 'suspended' WHERE id = %s", (partner.user_id,))
+    assert viewer_client.get(f"/api/partners/{partner.user_id}/photo").status_code == 404
+
+
 @pytest.mark.parametrize("locked_status", ["submitted", "under_review", "approved", "rejected"])
 def test_profile_and_photo_are_locked_during_review_and_final_states(
     partner_env, test_db_connection, locked_status

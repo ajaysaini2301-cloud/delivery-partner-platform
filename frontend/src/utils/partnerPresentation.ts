@@ -11,10 +11,10 @@ export const KYC_STATUS_LABELS: Record<KycStatus, string> = {
 }
 
 export const KYC_STATUS_STYLES: Record<KycStatus, string> = {
-  not_submitted: 'bg-slate-100 text-slate-700',
-  draft: 'bg-amber-100 text-amber-800',
-  submitted: 'bg-sky-100 text-sky-800',
-  under_review: 'bg-indigo-100 text-indigo-800',
+  not_submitted: 'bg-stone-100 text-stone-600',
+  draft: 'bg-amber-50 text-amber-800',
+  submitted: 'bg-amber-100 text-amber-800',
+  under_review: 'bg-[#FFF1E4] text-[#C2410C]',
   approved: 'bg-emerald-100 text-emerald-800',
   rejected: 'bg-rose-100 text-rose-800',
   resubmission_required: 'bg-orange-100 text-orange-800',
@@ -27,7 +27,7 @@ export const APPROVAL_STATUS_LABELS: Record<ApprovalStatus, string> = {
 }
 
 export const APPROVAL_STATUS_STYLES: Record<ApprovalStatus, string> = {
-  pending: 'bg-slate-100 text-slate-700',
+  pending: 'bg-amber-100 text-amber-800',
   approved: 'bg-emerald-100 text-emerald-800',
   rejected: 'bg-rose-100 text-rose-800',
 }

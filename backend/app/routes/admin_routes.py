@@ -81,6 +81,16 @@ def admin_me():
     return jsonify({"admin": g.admin.as_admin()})
 
 
+@admin_bp.get("/dashboard")
+@require_admin
+def get_dashboard():
+    try:
+        payload = admin_service.get_dashboard_stats()
+    except AdminError as exc:
+        return _error(exc.code, exc.status)
+    return jsonify(payload)
+
+
 @admin_bp.get("/partner-applications")
 @require_admin
 def list_partner_applications():

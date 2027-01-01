@@ -145,8 +145,8 @@ function DocumentUploadCard({
   return (
     <section
       aria-labelledby={`document-title-${documentType}`}
-      className={`rounded-2xl border p-5 shadow-sm ${
-        needsReplacement ? 'border-orange-300 bg-orange-50/40' : 'border-slate-200 bg-white'
+      className={`rounded-2xl border p-5 shadow-[0_4px_20px_rgba(120,72,30,0.05)] ${
+        needsReplacement ? 'border-orange-300 bg-[#FFF8F1]' : 'border-[#F1E8DF] bg-white'
       }`}
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -157,7 +157,7 @@ function DocumentUploadCard({
             </h2>
             <span
               className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                required ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-100 text-slate-600'
+                required ? 'bg-[#FFF1E4] text-[#C2410C]' : 'bg-stone-100 text-stone-600'
               }`}
             >
               {required ? 'Required' : 'Optional'}
@@ -175,7 +175,7 @@ function DocumentUploadCard({
       </div>
 
       {document ? (
-        <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+        <div className="mt-4 rounded-xl border border-[#F1E8DF] bg-[#FAF7F3] p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="text-sm font-semibold text-slate-800">
@@ -195,20 +195,20 @@ function DocumentUploadCard({
               type="button"
               onClick={() => void onDownload(document)}
               disabled={downloading}
-              className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+              className="rounded-xl border border-[#EFE5DA] bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-[#FFF8F1] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {downloading ? 'Preparing…' : 'Download file'}
             </button>
           </div>
         </div>
       ) : (
-        <p className="mt-4 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-500">
+        <p className="mt-4 rounded-xl border border-dashed border-[#EFE5DA] bg-[#FAF7F3] px-4 py-3 text-sm text-slate-500">
           {required ? 'No document uploaded yet.' : 'No optional document uploaded.'}
         </p>
       )}
 
       {canUpload ? (
-        <form onSubmit={handleSubmit} noValidate className="mt-4 space-y-4 border-t border-slate-100 pt-4">
+        <form onSubmit={handleSubmit} noValidate className="mt-4 space-y-4 border-t border-[#F3ECE5] pt-4">
           {needsNumber && (
             <div>
               <label
@@ -234,8 +234,8 @@ function DocumentUploadCard({
                     ? `document-number-error-${documentType}`
                     : `document-number-hint-${documentType}`
                 }
-                className={`mt-1.5 block w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 disabled:bg-slate-50 ${
-                  numberError ? 'border-rose-400' : 'border-slate-200'
+                className={`mt-1.5 block w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#F25C05] focus:ring-4 focus:ring-[#F25C05]/15 disabled:bg-[#FAF7F3] ${
+                  numberError ? 'border-rose-400' : 'border-[#EFE5DA]'
                 }`}
               />
               {numberError ? (
@@ -271,8 +271,8 @@ function DocumentUploadCard({
               onChange={(event) => handleFileChange(event.target.files?.[0] ?? null)}
               aria-invalid={Boolean(fileError)}
               aria-describedby={fileError ? `document-file-error-${documentType}` : `document-file-hint-${documentType}`}
-              className={`mt-1.5 block w-full cursor-pointer rounded-xl border bg-white text-sm text-slate-600 file:mr-3 file:cursor-pointer file:rounded-l-xl file:border-0 file:border-r file:border-solid file:border-slate-200 file:bg-slate-50 file:px-3.5 file:py-2.5 file:text-sm file:font-semibold file:text-slate-700 hover:file:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60 ${
-                fileError ? 'border-rose-400' : 'border-slate-200'
+              className={`mt-1.5 block w-full cursor-pointer rounded-xl border bg-white text-sm text-slate-600 file:mr-3 file:cursor-pointer file:rounded-l-xl file:border-0 file:border-r file:border-solid file:border-[#F1E8DF] file:bg-[#FFF8F1] file:px-3.5 file:py-2.5 file:text-sm file:font-semibold file:text-[#9A3412] hover:file:bg-[#FFF1E4] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 disabled:cursor-not-allowed disabled:opacity-60 ${
+                fileError ? 'border-rose-400' : 'border-[#EFE5DA]'
               }`}
             />
             <p id={`document-file-hint-${documentType}`} className="mt-1 text-xs text-slate-500">
@@ -306,7 +306,7 @@ function DocumentUploadCard({
             <button
               type="submit"
               disabled={uploading}
-              className="inline-flex items-center rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-800 focus:outline-none focus:ring-4 focus:ring-indigo-200 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex items-center rounded-xl bg-[#F25C05] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#DC5200] focus:outline-none focus:ring-4 focus:ring-[#F25C05]/20 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {uploading
                 ? 'Uploading…'
@@ -324,7 +324,7 @@ function DocumentUploadCard({
           </div>
         </form>
       ) : (
-        <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-600">
+        <div className="mt-4 rounded-xl border border-[#F1E8DF] bg-[#FAF7F3] px-4 py-3 text-sm leading-6 text-slate-600">
           {lockedMessage}
         </div>
       )}

@@ -18,6 +18,7 @@ from pypdf.errors import PdfReadError
 
 MAX_KYC_DOCUMENT_BYTES = 5 * 1024 * 1024
 MAX_PROFILE_PHOTO_BYTES = 2 * 1024 * 1024
+MAX_REQUEST_ATTACHMENT_BYTES = 10 * 1024 * 1024
 MAX_PDF_PAGES = 20
 MAX_IMAGE_DIMENSION = 10_000
 Image.MAX_IMAGE_PIXELS = 25_000_000
@@ -29,6 +30,7 @@ _WEBP = "image/webp"
 
 _DOCUMENT_MIMES = frozenset({_PDF, _JPEG, _PNG})
 _PHOTO_MIMES = frozenset({_JPEG, _PNG, _WEBP})
+_ATTACHMENT_MIMES = frozenset({_PDF, _JPEG, _PNG, _WEBP})
 
 _FORMATS = {
     _PDF: {"extensions": frozenset({".pdf"}), "canonical_extension": ".pdf", "kind": "pdf"},
@@ -167,4 +169,14 @@ def validate_profile_photo(data: bytes, filename: str | None, declared_mime: str
         declared_mime,
         allowed_mimes=_PHOTO_MIMES,
         max_bytes=MAX_PROFILE_PHOTO_BYTES,
+    )
+
+
+def validate_request_attachment(data: bytes, filename: str | None, declared_mime: str | None) -> ValidatedUpload:
+    return _validate_upload(
+        data,
+        filename,
+        declared_mime,
+        allowed_mimes=_ATTACHMENT_MIMES,
+        max_bytes=MAX_REQUEST_ATTACHMENT_BYTES,
     )

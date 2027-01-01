@@ -19,7 +19,7 @@ from app.routes.delivery_routes import (
 )
 from app.routes.health_routes import health_bp
 from app.routes.partner_kyc_routes import partner_kyc_bp
-from app.routes.partner_profile_routes import partner_profile_bp
+from app.routes.partner_profile_routes import partner_profile_bp, partner_public_bp
 from app.routes.service_routes import SERVICE_BLUEPRINTS
 
 
@@ -40,8 +40,9 @@ def create_app() -> Flask:
     app.config["SECRET_KEY"] = os.getenv("SECRET_KEY")
     app.config["SESSION_COOKIE_SECURE"] = os.getenv("APP_ENV", "development").lower() != "development"
     # Global ceiling for multipart upload requests; route validation applies the
-    # tighter per-file limits (5 MB KYC document, 2 MB profile photo).
-    app.config["MAX_CONTENT_LENGTH"] = 7 * 1024 * 1024
+    # tighter per-file limits (10 MB request attachment, 5 MB KYC document,
+    # 2 MB profile photo).
+    app.config["MAX_CONTENT_LENGTH"] = 11 * 1024 * 1024
     origins = [
         origin.strip()
         for origin in os.getenv(
@@ -61,6 +62,7 @@ def create_app() -> Flask:
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(partner_profile_bp)
+    app.register_blueprint(partner_public_bp)
     app.register_blueprint(partner_kyc_bp)
     for blueprint in (availability_bp, customer_bp, partner_jobs_bp, deliveries_bp, notifications_bp,
                       *SERVICE_BLUEPRINTS):

@@ -1,10 +1,13 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { getApiError } from '../../api'
 import { ErrorCard, LoadingCard } from '../../components/partner/Feedback'
 import { usePolling } from '../../hooks/usePolling'
 import { adminService } from '../../services/adminService'
 import type { AdminServiceItem } from '../../types/catalog'
+import type { ApprovalStatus } from '../../types/partner'
 import { SERVICE_STATUS_LABELS, deliveryErrorMessage, describePrice, formatDateTime } from '../../utils/deliveryPresentation'
+import { APPROVAL_STATUS_LABELS } from '../../utils/partnerPresentation'
 
 const PAGE = 20
 const FILTERS = [
@@ -42,6 +45,9 @@ function ServiceReview({ serviceId, onDone }: { serviceId: number; onDone: () =>
   }
 
   const actions = data.allowed_actions ?? []
+  const partnerKycLabel =
+    APPROVAL_STATUS_LABELS[data.partner_approval_status as ApprovalStatus] ??
+    data.partner_approval_status
   return (
     <div className="mt-4 space-y-3 border-t border-slate-100 pt-4 text-sm text-slate-700">
       <p className="whitespace-pre-wrap">{data.description}</p>
@@ -51,8 +57,21 @@ function ServiceReview({ serviceId, onDone }: { serviceId: number; onDone: () =>
         <div><dt className="text-xs font-semibold uppercase text-slate-500">Experience</dt><dd>{data.experience_years ?? '—'} years (self-declared)</dd></div>
         <div><dt className="text-xs font-semibold uppercase text-slate-500">Area</dt><dd>{data.base_address ?? 'Live location'} · {data.service_radius_km} km</dd></div>
         <div><dt className="text-xs font-semibold uppercase text-slate-500">Partner</dt><dd>{data.partner_name} · {data.partner_email ?? data.partner_mobile}</dd></div>
-        <div><dt className="text-xs font-semibold uppercase text-slate-500">Partner KYC</dt><dd>{data.partner_approval_status}</dd></div>
+        <div><dt className="text-xs font-semibold uppercase text-slate-500">Partner KYC</dt><dd>{partnerKycLabel}</dd></div>
       </dl>
+      {data.approval_status === 'pending' && data.partner_approval_status !== 'approved' && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-xs leading-5 text-amber-900">
+          Partner KYC is {partnerKycLabel.toLowerCase()}. A service can only be approved after the
+          partner&apos;s KYC application is approved. Approving the application also approves this
+          pending service together.{' '}
+          <Link
+            to={`/admin/applications/${data.partner_id}`}
+            className="font-semibold underline underline-offset-2"
+          >
+            Open partner application
+          </Link>
+        </div>
+      )}
       {data.history && data.history.length > 0 && (
         <ol className="space-y-1 text-xs text-slate-500">
           {data.history.map((entry, index) => (
@@ -115,7 +134,8 @@ function AdminServicesPage() {
       <header>
         <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Partner services</h1>
         <p className="mt-1 text-sm text-slate-600">
-          Services created by partners. Only approved services can be matched with customer requests.
+          Services created by partners. Approving a partner application approves KYC and any
+          pending service together; only approved services can be matched with customer requests.
         </p>
       </header>
       <div className="flex flex-wrap items-center gap-2">

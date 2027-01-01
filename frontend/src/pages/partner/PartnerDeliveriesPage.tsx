@@ -29,12 +29,12 @@ function PartnerDeliveriesPage() {
         </div>
       )}
       {pendingOffers > 0 && (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-900">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-orange-200 bg-[#FFF8F1] px-4 py-3 text-sm text-[#9A3412]">
           <span>
             {pendingOffers} new delivery {pendingOffers === 1 ? 'offer is' : 'offers are'} waiting for your response.
             Accepted offers appear in My deliveries.
           </span>
-          <Link to="/partner/offers" className="font-semibold underline focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <Link to="/partner/offers" className="font-semibold underline focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30">
             View offers
           </Link>
         </div>

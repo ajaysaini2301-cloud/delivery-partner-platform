@@ -90,7 +90,7 @@ function CustomerLayoutContent({ user, onLoggedOut }: CustomerLayoutProps) {
   const initials = initialsOf(user.full_name)
 
   return (
-    <div className="flex min-h-screen bg-[#F6F7FA] text-slate-900">
+    <div className="flex min-h-screen bg-[#FAF7F3] text-slate-900">
       {mobileOpen && (
         <button
           type="button"
@@ -167,7 +167,7 @@ function CustomerLayoutContent({ user, onLoggedOut }: CustomerLayoutProps) {
       </aside>
 
       <div className="flex min-h-screen min-w-0 flex-1 flex-col lg:pl-[224px] 2xl:pl-[272px]">
-        <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur">
+        <header className="sticky top-0 z-30 border-b border-[#F1E8DF] bg-white/95 backdrop-blur">
           <div className="flex h-[60px] items-center justify-between gap-3 px-4 sm:px-6 2xl:h-[74px] 2xl:px-8">
             <div className="flex min-w-0 items-center gap-2.5">
               <button
@@ -175,7 +175,7 @@ function CustomerLayoutContent({ user, onLoggedOut }: CustomerLayoutProps) {
                 aria-label="Open navigation menu"
                 aria-expanded={mobileOpen}
                 onClick={() => setMobileOpen(true)}
-                className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 lg:hidden"
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-[#EFE5DA] bg-white text-slate-700 hover:bg-[#FFF8F1] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 lg:hidden"
               >
                 <CustomerIcon name="menu" className="h-5 w-5" />
               </button>
@@ -198,11 +198,11 @@ function CustomerLayoutContent({ user, onLoggedOut }: CustomerLayoutProps) {
                   </span>
                 )}
               </Link>
-              <span aria-hidden="true" className="mx-0.5 hidden h-7 w-px bg-slate-200 sm:block 2xl:mx-1 2xl:h-8" />
+              <span aria-hidden="true" className="mx-0.5 hidden h-7 w-px bg-[#EFE5DA] sm:block 2xl:mx-1 2xl:h-8" />
               <Link
                 to="/"
                 title="Account settings and role switch"
-                className="flex items-center gap-2 rounded-xl px-1 py-1 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 2xl:gap-2.5 2xl:px-1.5"
+                className="flex items-center gap-2 rounded-xl px-1 py-1 transition hover:bg-[#FFF8F1] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 2xl:gap-2.5 2xl:px-1.5"
               >
                 <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#FFF1E4] text-[11px] font-extrabold text-[#C2410C] ring-2 ring-orange-100 2xl:h-10 2xl:w-10 2xl:text-sm">
                   {initials}

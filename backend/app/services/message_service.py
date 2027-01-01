@@ -11,7 +11,7 @@ MAX_MESSAGES_PER_PAGE = 100
 MAX_MESSAGES_PER_MINUTE = 20
 
 
-THREAD_READ_STATUSES = ("interested", "standby", "accepted", "withdrawn", "closed")
+THREAD_READ_STATUSES = ("interested", "standby", "accepted", "withdrawn", "closed", "expired")
 
 
 def _parse_partner_param(value) -> int | None:
@@ -106,6 +106,77 @@ def list_messages(account: AccountContext, request_id: int, after_id, partner_id
         can_send = _can_send(conn, request_id, thread)
     return {"messages": [_message(r, account.user_id) for r in rows], "partner_id": thread["partner_id"],
             "can_send": can_send}
+
+
+def list_partner_conversations(account: AccountContext) -> dict:
+    """Every chat thread this Partner has with a Customer, newest message first.
+
+    Only threads the Partner participated in are returned: their own connected requests, or
+    requests where they accepted an offer and spoke with the Customer. Completed and closed
+    conversations stay available read-only.
+    """
+    with get_db_connection() as conn:
+        with conn.transaction():
+            sweep(conn)
+        rows = conn.execute(
+            """WITH own_threads AS (
+                   SELECT m.request_id, MAX(m.id) AS last_message_id
+                   FROM delivery_messages m
+                   JOIN delivery_requests r ON r.id = m.request_id
+                   WHERE (m.partner_id = %(me)s
+                          OR (r.partner_id = %(me)s AND m.partner_id IS NULL))
+                     AND (r.partner_id = %(me)s OR EXISTS (
+                         SELECT 1 FROM delivery_offers o
+                         WHERE o.request_id = r.id AND o.partner_id = %(me)s
+                           AND o.interested_at IS NOT NULL
+                           AND o.status = ANY(%(read_statuses)s)))
+                   GROUP BY m.request_id
+               )
+               SELECT r.id, r.customer_id, c.full_name,
+                      COALESCE(r.title, r.product_description),
+                      r.status, r.engagement_mode,
+                      m.body, m.created_at, m.sender_user_id,
+                      (
+                          (r.partner_id = %(me)s
+                           AND r.status IN ('reserved', 'confirmed', 'picked_up',
+                                            'in_progress', 'completion_submitted'))
+                          OR (
+                              r.status IN ('open', 'reserved')
+                              AND EXISTS (
+                                  SELECT 1 FROM delivery_offers o2
+                                  WHERE o2.request_id = r.id
+                                    AND o2.partner_id = %(me)s
+                                    AND o2.status IN ('interested', 'standby')
+                              )
+                          )
+                      ) AS can_send,
+                      (r.partner_id = %(me)s) AS has_job_access
+               FROM own_threads t
+               JOIN delivery_requests r ON r.id = t.request_id
+               JOIN users c ON c.id = r.customer_id
+               JOIN delivery_messages m ON m.id = t.last_message_id
+               ORDER BY m.created_at DESC, m.id DESC""",
+            {"me": account.user_id, "read_statuses": list(THREAD_READ_STATUSES)},
+        ).fetchall()
+    return {
+        "items": [
+            {
+                "request_id": request_id,
+                "customer_id": customer_id,
+                "customer_name": customer_name,
+                "title": title,
+                "status": status,
+                "engagement_mode": mode,
+                "last_message": body,
+                "last_message_at": iso(created_at),
+                "last_message_mine": sender_id == account.user_id,
+                "can_send": bool(can_send),
+                "has_job_access": bool(has_job_access),
+            }
+            for (request_id, customer_id, customer_name, title, status, mode,
+                 body, created_at, sender_id, can_send, has_job_access) in rows
+        ]
+    }
 
 
 def send_message(account: AccountContext, request_id: int, data: object) -> dict:

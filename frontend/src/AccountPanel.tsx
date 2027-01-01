@@ -55,7 +55,7 @@ function approvalBadgeClass(status: string | null): string {
     case 'rejected':
       return 'bg-rose-100 text-rose-800'
     default:
-      return 'bg-slate-100 text-slate-600'
+      return 'bg-stone-100 text-stone-600'
   }
 }
 
@@ -217,7 +217,7 @@ function AccountPanel({ user, onUserChange, onLoggedOut }: AccountPanelProps) {
         </div>
         <span
           className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold ${
-            activeLabel ? 'bg-[#FFF1E4] text-[#C2410C]' : 'bg-slate-100 text-slate-700'
+            activeLabel ? 'bg-[#FFF1E4] text-[#C2410C]' : 'bg-stone-100 text-stone-700'
           }`}
         >
           <span className="h-1.5 w-1.5 rounded-full bg-[#F25C05]" aria-hidden="true" />
@@ -241,7 +241,7 @@ function AccountPanel({ user, onUserChange, onLoggedOut }: AccountPanelProps) {
       <div className="mt-4 grid gap-3 lg:grid-cols-2 lg:items-start">
         <div className="space-y-3">
           <section
-            className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_2px_10px_rgba(15,23,42,0.04)]"
+            className="rounded-2xl border border-[#F1E8DF] bg-white p-4 shadow-[0_4px_20px_rgba(120,72,30,0.05)]"
             aria-labelledby="active_role_title"
           >
             <div className="flex items-center justify-between gap-2">
@@ -250,7 +250,7 @@ function AccountPanel({ user, onUserChange, onLoggedOut }: AccountPanelProps) {
               </h3>
               <span
                 className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                  activeLabel ? 'bg-[#FFF1E4] text-[#C2410C]' : 'bg-slate-100 text-slate-700'
+                  activeLabel ? 'bg-[#FFF1E4] text-[#C2410C]' : 'bg-stone-100 text-stone-700'
                 }`}
               >
                 {activeLabel ?? 'No active role'}
@@ -262,7 +262,7 @@ function AccountPanel({ user, onUserChange, onLoggedOut }: AccountPanelProps) {
           </section>
 
           <section
-            className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_2px_10px_rgba(15,23,42,0.04)]"
+            className="rounded-2xl border border-[#F1E8DF] bg-white p-4 shadow-[0_4px_20px_rgba(120,72,30,0.05)]"
             aria-labelledby="roles_title"
           >
             <h3 id="roles_title" className="text-sm font-extrabold text-slate-900">
@@ -278,7 +278,7 @@ function AccountPanel({ user, onUserChange, onLoggedOut }: AccountPanelProps) {
                     <div
                       key={role}
                       className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2.5 ${
-                        active ? 'border-[#F25C05]/40 bg-[#FFF7F1]' : 'border-slate-200'
+                        active ? 'border-[#F25C05]/40 bg-[#FFF7F1]' : 'border-[#F1E8DF]'
                       }`}
                     >
                       <div className="min-w-0 flex-1">
@@ -392,13 +392,13 @@ function AccountPanel({ user, onUserChange, onLoggedOut }: AccountPanelProps) {
         </div>
       </div>
 
-      <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+      <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#F3ECE5] pt-3">
         <p className="text-[11px] leading-4 text-slate-500">Access is enforced by the server on every request.</p>
         <button
           type="button"
           disabled={busy}
           onClick={() => void logout()}
-          className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 disabled:cursor-not-allowed disabled:opacity-60"
+          className="rounded-xl border border-[#EFE5DA] bg-white px-3.5 py-2 text-xs font-bold text-slate-700 transition hover:bg-[#FFF8F1] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {loggingOut ? 'Logging out…' : 'Log out'}
         </button>

@@ -45,11 +45,11 @@ function SectionHeading({
 }) {
   return (
     <div className="flex items-start gap-3">
-      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#FFF1E4] text-[#F25C05]">
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#FFF1E4] text-[#C2410C]">
         <CustomerIcon name={icon} className="h-5 w-5" />
       </span>
       <div>
-        <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#F25C05]">
+        <p className="text-xs font-bold uppercase tracking-[0.12em] text-[#C2410C]">
           Step {step}
         </p>
         <h2 className="text-base font-extrabold text-slate-900">{title}</h2>
@@ -297,7 +297,7 @@ function CreateRequestPage() {
   return (
     <form onSubmit={(event) => void submit(event)} noValidate className="mx-auto max-w-4xl space-y-5">
       <header>
-        <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#F25C05]">New request · Pickup &amp; drop</p>
+        <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#C2410C]">New request · Pickup &amp; drop</p>
         <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-[28px]">
           Move an item from one place to another
         </h1>

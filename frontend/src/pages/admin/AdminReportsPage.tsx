@@ -45,7 +45,7 @@ function AdminReportsPage() {
             role="tab"
             aria-selected={status === value}
             onClick={() => { setStatus(value); setOffset(0) }}
-            className={`rounded-xl px-3.5 py-2 text-sm font-semibold ${status === value ? 'bg-indigo-50 text-indigo-800' : 'text-slate-600 hover:bg-slate-100'}`}
+            className={`rounded-xl px-3.5 py-2 text-sm font-semibold ${status === value ? 'bg-slate-100 text-[#14213D]' : 'text-slate-600 hover:bg-slate-100'}`}
           >
             {value === 'open' ? 'Open' : value === 'reviewed' ? 'Reviewed' : 'All'}
           </button>
@@ -82,7 +82,7 @@ function AdminReportsPage() {
                 <label className="min-w-[240px] flex-1 text-sm font-medium text-slate-700">
                   Admin note (optional)
                   <input
-                    className="mt-1 block w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                    className="mt-1 block w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-[#1E2F55] focus:outline-none focus:ring-2 focus:ring-slate-300"
                     maxLength={1000}
                     value={notes[report.id] ?? ''}
                     onChange={(e) => setNotes((prev) => ({ ...prev, [report.id]: e.target.value }))}
@@ -92,7 +92,7 @@ function AdminReportsPage() {
                   type="button"
                   disabled={busyId !== null}
                   onClick={() => void markReviewed(report.id)}
-                  className="rounded-xl bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800 disabled:opacity-60"
+                  className="rounded-xl bg-[#14213D] px-4 py-2 text-sm font-semibold text-white hover:bg-[#14213D] disabled:opacity-60"
                 >
                   {busyId === report.id ? 'Saving…' : 'Mark reviewed'}
                 </button>

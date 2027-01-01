@@ -91,7 +91,7 @@ function ChatPanel({
             >
               <p className="whitespace-pre-wrap break-words">{message.body}</p>
               <p
-                className={`mt-1 text-[10px] ${
+                className={`mt-1 text-xs ${
                   message.mine ? 'text-orange-100' : 'text-slate-400'
                 }`}
               >

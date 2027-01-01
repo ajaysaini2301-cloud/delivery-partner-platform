@@ -59,7 +59,7 @@ function PartnerServicePage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-sm font-semibold text-[#F25C05]">Partner workspace</p>
+          <p className="text-sm font-semibold text-[#C2410C]">Partner workspace</p>
           <h1 className="mt-1 text-3xl font-semibold tracking-tight text-slate-900">My service</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
             Each partner can offer one service type at a time. Edit this service to switch types; reviewed
@@ -120,7 +120,7 @@ function PartnerServicePage() {
 
       {!service && (
         <section className={`${card} flex flex-col items-center justify-center gap-3 border-dashed bg-[#FFF9F4] px-4 py-12 text-center`}>
-          <span className="grid h-12 w-12 place-items-center rounded-full bg-white text-[#F25C05] shadow-sm">
+          <span className="grid h-12 w-12 place-items-center rounded-full bg-white text-[#C2410C] shadow-sm">
             <CustomerIcon name="wrench" className="h-5 w-5" />
           </span>
           <div>
@@ -159,7 +159,7 @@ function PartnerServicePage() {
           <section aria-labelledby="service-details-title" className={card}>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-xs font-bold uppercase tracking-[0.12em] text-[#F25C05]">Service details</p>
+                <p className="text-xs font-bold uppercase tracking-[0.12em] text-[#C2410C]">Service details</p>
                 <h2 id="service-details-title" className="mt-1 text-xl font-semibold text-slate-900">
                   {service.service_name}
                 </h2>

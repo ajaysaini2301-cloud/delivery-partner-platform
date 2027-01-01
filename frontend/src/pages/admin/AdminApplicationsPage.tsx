@@ -153,7 +153,7 @@ function AdminApplicationsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-sm font-semibold text-indigo-700">Admin review queue</p>
+          <p className="text-sm font-semibold text-[#14213D]">Admin review queue</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
             Partner applications
           </h1>
@@ -186,7 +186,7 @@ function AdminApplicationsPage() {
               onChange={(event) =>
                 updateQuery({ status: event.target.value || null, offset: null })
               }
-              className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm text-slate-900 outline-none transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"
+              className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm text-slate-900 outline-none transition focus:border-[#1E2F55] focus:ring-4 focus:ring-slate-200"
             >
               <option value="">All statuses{summary ? ` (${summary.total})` : ''}</option>
               {(Object.entries(KYC_STATUS_LABELS) as [KycStatus, string][]).map(
@@ -213,7 +213,7 @@ function AdminApplicationsPage() {
                 if (searchError) setSearchError('')
               }}
               placeholder="Name, email, mobile, or user ID"
-              className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"
+              className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1E2F55] focus:ring-4 focus:ring-slate-200"
             />
           </div>
           <div className="flex items-end gap-2">
@@ -221,7 +221,7 @@ function AdminApplicationsPage() {
               <button
                 type="button"
                 onClick={clearFilters}
-                className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#F25C05]"
               >
                 Clear
               </button>
@@ -258,7 +258,7 @@ function AdminApplicationsPage() {
             <button
               type="button"
               onClick={() => updateQuery({ offset: null })}
-              className="mt-5 rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-800 focus:outline-none focus:ring-4 focus:ring-indigo-200"
+              className="mt-5 rounded-xl bg-[#14213D] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#14213D] focus:outline-none focus:ring-4 focus:ring-slate-300"
             >
               Go to first page
             </button>
@@ -266,7 +266,7 @@ function AdminApplicationsPage() {
             <button
               type="button"
               onClick={clearFilters}
-              className="mt-5 rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-800 focus:outline-none focus:ring-4 focus:ring-indigo-200"
+              className="mt-5 rounded-xl bg-[#14213D] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#14213D] focus:outline-none focus:ring-4 focus:ring-slate-300"
             >
               Clear filters
             </button>
@@ -280,12 +280,12 @@ function AdminApplicationsPage() {
                 <Link
                   to={`/admin/applications/${item.user_id}`}
                   state={{ from: `${location.pathname}${location.search}` }}
-                  className="group block rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-indigo-300 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:p-5"
+                  className="group block rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-slate-300 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-[#F25C05] sm:p-5"
                 >
                   <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="text-base font-semibold text-slate-900 group-hover:text-indigo-800">
+                        <h2 className="text-base font-semibold text-slate-900 group-hover:text-[#14213D]">
                           {item.full_name}
                         </h2>
                         <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
@@ -317,7 +317,7 @@ function AdminApplicationsPage() {
                         kycStatus={item.kyc_status}
                         approvalStatus={item.approval_status}
                       />
-                      <span className="text-sm font-semibold text-indigo-700 group-hover:underline">
+                      <span className="text-sm font-semibold text-[#14213D] group-hover:underline">
                         Review application →
                       </span>
                     </div>
@@ -347,7 +347,7 @@ function AdminApplicationsPage() {
                         : null,
                   })
                 }
-                className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#F25C05] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Previous
               </button>
@@ -359,7 +359,7 @@ function AdminApplicationsPage() {
                     offset: String(data.pagination.offset + data.pagination.limit),
                   })
                 }
-                className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#F25C05] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Next
               </button>

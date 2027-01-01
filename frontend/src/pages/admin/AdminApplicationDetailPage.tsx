@@ -101,7 +101,7 @@ function AdminApplicationDetailPage() {
   const backLink = (
     <Link
       to={backTo}
-      className="inline-flex rounded-lg text-sm font-semibold text-indigo-700 hover:underline focus:outline-none focus:ring-2 focus:ring-indigo-500"
+      className="inline-flex rounded-lg text-sm font-semibold text-[#14213D] hover:underline focus:outline-none focus:ring-2 focus:ring-[#F25C05]"
     >
       ← Back to applications
     </Link>
@@ -129,7 +129,7 @@ function AdminApplicationDetailPage() {
           </p>
           <Link
             to={backTo}
-            className="mt-5 inline-flex rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-800 focus:outline-none focus:ring-4 focus:ring-indigo-200"
+            className="mt-5 inline-flex rounded-xl bg-[#14213D] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#14213D] focus:outline-none focus:ring-4 focus:ring-slate-300"
           >
             Back to applications
           </Link>
@@ -162,7 +162,7 @@ function AdminApplicationDetailPage() {
       <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-wider text-indigo-700">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#14213D]">
               Partner application #{application.user_id}
             </p>
             <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
@@ -390,7 +390,7 @@ function AdminApplicationDetailPage() {
                   To reject, suspend or reinstate a service separately, use{' '}
                   <Link
                     to="/admin/services"
-                    className="font-semibold text-indigo-700 hover:underline"
+                    className="font-semibold text-[#14213D] hover:underline"
                   >
                     Partner services
                   </Link>

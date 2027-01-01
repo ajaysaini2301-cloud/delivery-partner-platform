@@ -38,7 +38,7 @@ function NotificationsPage() {
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           {isCustomer && (
-            <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#F25C05]">
+            <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#C2410C]">
               Activity
             </p>
           )}
@@ -93,7 +93,7 @@ function NotificationsPage() {
           }
         >
           {isCustomer && (
-            <span className="grid h-11 w-11 place-items-center rounded-full bg-[#FFF1E4] text-[#F25C05]">
+            <span className="grid h-11 w-11 place-items-center rounded-full bg-[#FFF1E4] text-[#C2410C]">
               <CustomerIcon name="bell" className="h-5 w-5" />
             </span>
           )}
@@ -118,7 +118,7 @@ function NotificationsPage() {
           >
             <div className="flex items-start gap-3">
               {isCustomer && (
-                <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#FFF1E4] text-[#F25C05]">
+                <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#FFF1E4] text-[#C2410C]">
                   <CustomerIcon name="bell" className="h-4 w-4" />
                 </span>
               )}

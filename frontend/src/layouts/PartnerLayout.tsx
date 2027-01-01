@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { authApi, getApiError } from '../api'
 import type { AuthUser } from '../api'
-import { RiderIllustration, ScooterLogo } from '../components/customer/CustomerArt'
+import { RiderIllustration } from '../components/customer/CustomerArt'
+import { BrandBadge } from '../components/common/BrandMark'
 import { CustomerIcon } from '../components/customer/CustomerIcons'
 import type { CustomerIconName } from '../components/customer/CustomerIcons'
 import { SHARED_POLL_KEYS, SharedPollingProvider, useSharedPolling } from '../context/SharedPolling'
+import PartnerAvatar from '../components/partner/PartnerAvatar'
 import { availabilityService, notificationService, partnerJobService } from '../services/deliveryService'
 import type { PartnerOutletContext } from '../types/partner'
 import {
@@ -165,8 +167,8 @@ function PendingOffersBadge({ active }: { active: boolean }) {
   if (count === 0) return null
   return (
     <span
-      className={`ml-auto inline-flex min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-        active ? 'bg-[#FFF1E4] text-[#C2410C]' : 'bg-white/25 text-white'
+      className={`ml-auto inline-flex min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-bold ${
+        active ? 'bg-white/25 text-white' : 'bg-[#F25C05] text-white'
       }`}
     >
       {count > 99 ? '99+' : count}
@@ -278,7 +280,7 @@ function AvailabilityToggle() {
 
   if (!data) {
     return (
-      <span className="inline-flex items-center gap-2 rounded-full border border-[#EFE5DA] bg-[#FAF7F3] px-2.5 py-1.5 text-[11px] font-bold text-stone-400">
+      <span className="inline-flex items-center gap-2 rounded-full border border-[#EFE5DA] bg-[#FAF7F3] px-2.5 py-1.5 text-xs font-bold text-stone-400">
         <span className="h-2 w-2 rounded-full bg-stone-300" />
         Checking…
       </span>
@@ -304,7 +306,7 @@ function AvailabilityToggle() {
         aria-label="Toggle online availability"
         disabled={busy}
         onClick={() => void toggle()}
-        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[11px] font-bold transition focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 disabled:opacity-60 sm:gap-2 2xl:text-xs ${pillTone}`}
+        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-bold transition focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 disabled:opacity-60 sm:gap-2 2xl:text-xs ${pillTone}`}
       >
         <span className={`h-2 w-2 shrink-0 rounded-full ${dotTone}`} />
         <span className="hidden sm:inline">{busy ? 'Working…' : label}</span>
@@ -331,13 +333,13 @@ function AvailabilityToggle() {
                 setActionError('')
                 setNeedsManual(false)
               }}
-              className="grid h-6 w-6 place-items-center rounded-lg text-stone-400 hover:bg-[#FFF4E8] hover:text-[#C2410C] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30"
+              className="grid h-6 w-6 place-items-center rounded-lg text-stone-400 hover:bg-[#FFF4E8] hover:text-[#9A3412] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30"
             >
               <CustomerIcon name="close" className="h-3.5 w-3.5" />
             </button>
           </div>
           {actionError && (
-            <p role="alert" className="mt-2 text-[11px] leading-5 text-rose-700">
+            <p role="alert" className="mt-2 text-xs leading-5 text-rose-700">
               {actionError}
             </p>
           )}
@@ -351,7 +353,7 @@ function AvailabilityToggle() {
               }}
             >
               <div className="grid grid-cols-2 gap-2">
-                <label className="text-[10.5px] font-semibold text-slate-600">
+                <label className="text-xs font-semibold text-slate-600">
                   Latitude
                   <input
                     value={manual.latitude}
@@ -365,7 +367,7 @@ function AvailabilityToggle() {
                     }`}
                   />
                 </label>
-                <label className="text-[10.5px] font-semibold text-slate-600">
+                <label className="text-xs font-semibold text-slate-600">
                   Longitude
                   <input
                     value={manual.longitude}
@@ -381,7 +383,7 @@ function AvailabilityToggle() {
                 </label>
               </div>
               {(manualLatitude.error || manualLongitude.error) && (
-                <p className="text-[10.5px] leading-4 text-rose-700">
+                <p className="text-xs leading-4 text-rose-700">
                   {manualLatitude.error ?? manualLongitude.error}
                 </p>
               )}
@@ -456,22 +458,18 @@ function PartnerLayoutContent({ user, onUserChange, onLoggedOut }: PartnerLayout
 
       <aside
         aria-label="Partner navigation"
-        className={`fixed inset-y-0 left-0 z-50 flex w-[228px] shrink-0 flex-col overflow-hidden text-white shadow-[8px_0_30px_rgba(236,89,0,0.14)] transition-transform duration-200 lg:translate-x-0 2xl:w-[272px] ${
+        className={`fixed inset-y-0 left-0 z-50 flex w-[228px] shrink-0 flex-col overflow-hidden text-white shadow-[8px_0_30px_rgba(15,26,48,0.22)] transition-transform duration-200 lg:translate-x-0 2xl:w-[272px] ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
-        style={{ background: 'linear-gradient(180deg, #F76B0C 0%, #F05800 58%, #E95200 100%)' }}
+        style={{ background: 'linear-gradient(180deg, #1E2F55 0%, #14213D 55%, #0F1A30 100%)' }}
       >
         <div className="flex items-center justify-between gap-2 px-4 pb-2.5 pt-4 2xl:gap-3 2xl:px-6 2xl:pb-4 2xl:pt-7">
           <Link
             to={homePath}
+            aria-label="Dashboard home"
             className="flex min-w-0 items-center gap-2 rounded-xl focus:outline-none focus:ring-2 focus:ring-white/70 2xl:gap-3"
           >
-            <ScooterLogo className="h-9 w-9 shrink-0 2xl:h-11 2xl:w-11" />
-            <span className="font-display text-[14px] font-extrabold leading-[1.15] tracking-tight 2xl:text-[17px]">
-              Delivery Partner
-              <br />
-              Platform
-            </span>
+            <BrandBadge className="h-11 w-11 2xl:h-12 2xl:w-12" />
           </Link>
           <button
             type="button"
@@ -496,7 +494,7 @@ function PartnerLayoutContent({ user, onUserChange, onLoggedOut }: PartnerLayout
                 aria-current={active ? 'page' : undefined}
                 className={`flex items-center gap-2 rounded-lg px-3 py-2 text-[12.5px] font-semibold transition focus:outline-none focus:ring-2 focus:ring-white/70 2xl:gap-3 2xl:rounded-xl 2xl:px-3.5 2xl:py-3 2xl:text-[14px] ${
                   active
-                    ? 'bg-white text-[#E85D04] shadow-[0_8px_20px_rgba(122,40,0,0.18)]'
+                    ? 'bg-[#F25C05] text-white shadow-[0_8px_20px_rgba(0,0,0,0.28)]'
                     : 'text-white/95 hover:bg-white/12'
                 }`}
               >
@@ -505,8 +503,8 @@ function PartnerLayoutContent({ user, onUserChange, onLoggedOut }: PartnerLayout
                 {item.badge === 'offers' && activeWorkspace && <PendingOffersBadge active={active} />}
                 {item.badge === 'notifications' && unread > 0 && (
                   <span
-                    className={`ml-auto inline-flex min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                      active ? 'bg-[#FFF1E4] text-[#C2410C]' : 'bg-white/25 text-white'
+                    className={`ml-auto inline-flex min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-bold ${
+                      active ? 'bg-white/25 text-white' : 'bg-[#F25C05] text-white'
                     }`}
                   >
                     {unread > 99 ? '99+' : unread}
@@ -554,11 +552,11 @@ function PartnerLayoutContent({ user, onUserChange, onLoggedOut }: PartnerLayout
               <Link
                 to="/partner/notifications"
                 aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
-                className="relative grid h-9 w-9 place-items-center rounded-full text-slate-700 transition hover:bg-[#FFF4E8] hover:text-[#C2410C] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 2xl:h-10 2xl:w-10"
+                className="relative grid h-9 w-9 place-items-center rounded-full text-slate-700 transition hover:bg-[#FFF4E8] hover:text-[#9A3412] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 2xl:h-10 2xl:w-10"
               >
                 <CustomerIcon name="bell" className="h-[18px] w-[18px] 2xl:h-[22px] 2xl:w-[22px]" />
                 {unread > 0 && (
-                  <span className="absolute right-0 top-0 grid h-4 min-w-4 place-items-center rounded-full bg-[#F25C05] px-1 text-[9px] font-bold leading-none text-white ring-2 ring-white 2xl:right-0.5 2xl:top-0.5 2xl:h-[18px] 2xl:min-w-[18px] 2xl:text-[10px]">
+                  <span className="absolute right-0 top-0 grid h-4 min-w-4 place-items-center rounded-full bg-[#F25C05] px-1 text-xs font-bold leading-none text-white ring-2 ring-white 2xl:right-0.5 2xl:top-0.5 2xl:h-[18px] 2xl:min-w-[18px] 2xl:text-xs">
                     {unread > 99 ? '99+' : unread}
                   </span>
                 )}
@@ -569,14 +567,18 @@ function PartnerLayoutContent({ user, onUserChange, onLoggedOut }: PartnerLayout
                 title="Open partner profile"
                 className="flex items-center gap-2 rounded-xl px-1 py-1 transition hover:bg-[#FFF8F1] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 2xl:gap-2.5 2xl:px-1.5"
               >
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#FFF1E4] text-[11px] font-extrabold text-[#C2410C] ring-2 ring-orange-100 2xl:h-10 2xl:w-10 2xl:text-sm">
+                <PartnerAvatar
+                  name={user.full_name}
+                  hasPhoto={activeWorkspace ? undefined : false}
+                  className="h-8 w-8 shrink-0 bg-[#FFF1E4] text-xs font-extrabold text-[#C2410C] ring-2 ring-orange-100 2xl:h-10 2xl:w-10 2xl:text-sm"
+                >
                   {initials}
-                </span>
+                </PartnerAvatar>
                 <span className="hidden min-w-0 text-left md:block">
                   <span className="block max-w-[130px] truncate text-xs font-bold text-slate-900 2xl:text-sm">
                     {user.full_name}
                   </span>
-                  <span className="block max-w-[150px] truncate text-[10px] text-slate-500 2xl:text-xs">
+                  <span className="block max-w-[150px] truncate text-xs text-slate-500 2xl:text-xs">
                     {workspaceStatusLabel(user)}
                   </span>
                 </span>

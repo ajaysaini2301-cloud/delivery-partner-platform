@@ -116,11 +116,11 @@ function ServiceDropdown({ serviceMode, selected, onSelect, error }: ServiceDrop
           </button>
         </div>
       ) : !loading && items.length === 0 ? (
-        <p className="mt-1 text-[11px] text-slate-400">
+        <p className="mt-1 text-xs text-slate-400">
           No approved services are available right now. Please try again later.
         </p>
       ) : (
-        <p className="mt-1 text-[11px] text-slate-400">
+        <p className="mt-1 text-xs text-slate-400">
           After posting, you will see partners for this service and choose one.
         </p>
       )}

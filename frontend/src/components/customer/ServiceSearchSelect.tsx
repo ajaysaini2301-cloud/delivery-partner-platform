@@ -106,7 +106,7 @@ function ServiceSearchSelect({
       {!embedded && (
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.12em] text-[#F25C05]">{eyebrow}</p>
+            <p className="text-xs font-bold uppercase tracking-[0.12em] text-[#C2410C]">{eyebrow}</p>
             <h2 className="mt-1 text-base font-extrabold text-slate-900">Choose a service</h2>
             <p className="mt-1 text-sm leading-6 text-slate-600">
               Open the dropdown to see every service offered by approved partners, or type to filter.
@@ -122,7 +122,7 @@ function ServiceSearchSelect({
             <div className="min-w-0">
               <p className="font-bold">
                 {selected.service_name}
-                <span className="ml-2 rounded-full bg-white/70 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
+                <span className="ml-2 rounded-full bg-white/70 px-2 py-0.5 text-xs font-semibold text-emerald-800">
                   {selected.service_mode_label}
                 </span>
               </p>
@@ -177,7 +177,7 @@ function ServiceSearchSelect({
             type="button"
             aria-label={open ? 'Close service list' : 'Show all partner services'}
             onClick={() => setOpen((value) => !value)}
-            className="absolute inset-y-1 right-1 grid w-9 place-items-center rounded-lg text-slate-500 transition hover:bg-[#FFF8F1] hover:text-[#C2410C] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30"
+            className="absolute inset-y-1 right-1 grid w-9 place-items-center rounded-lg text-slate-500 transition hover:bg-[#FFF8F1] hover:text-[#9A3412] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30"
           >
             <CustomerIcon
               name="chevron-down"
@@ -186,7 +186,7 @@ function ServiceSearchSelect({
           </button>
         </div>
 
-        <p className="mt-1.5 text-[11px] leading-4 text-slate-400">
+        <p className="mt-1.5 text-xs leading-4 text-slate-400">
           {loading
             ? 'Loading partner services…'
             : error
@@ -251,11 +251,11 @@ function ServiceSearchSelect({
                         <span className="min-w-0 flex-1">
                           <span className="flex flex-wrap items-center gap-2">
                             <span className="font-bold text-slate-900">{item.service_name}</span>
-                            <span className="inline-flex rounded-full bg-orange-50 px-2 py-0.5 text-[11px] font-semibold text-[#C2410C]">
+                            <span className="inline-flex rounded-full bg-orange-50 px-2 py-0.5 text-xs font-semibold text-[#C2410C]">
                               {item.partner_count} partner{item.partner_count === 1 ? '' : 's'}
                             </span>
                             {isSelected && (
-                              <span className="inline-flex rounded-full bg-[#F25C05] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                              <span className="inline-flex rounded-full bg-[#F25C05] px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-white">
                                 Selected
                               </span>
                             )}
@@ -272,7 +272,7 @@ function ServiceSearchSelect({
                         <CustomerIcon
                           name={isSelected ? 'check' : 'chevron-right'}
                           className={`mt-0.5 h-4 w-4 shrink-0 ${
-                            isSelected ? 'text-[#F25C05]' : 'text-slate-400'
+                            isSelected ? 'text-[#C2410C]' : 'text-slate-400'
                           }`}
                         />
                       </button>

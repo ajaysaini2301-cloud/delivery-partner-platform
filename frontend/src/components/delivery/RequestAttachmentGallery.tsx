@@ -53,7 +53,7 @@ function ImageAttachmentTile({ requestId, attachment, onOpen }: TileProps) {
 
   if (failed) {
     return (
-      <div className={`${base} grid place-items-center px-2 text-center text-[11px] text-slate-500`}>
+      <div className={`${base} grid place-items-center px-2 text-center text-xs text-slate-500`}>
         Image unavailable
       </div>
     )
@@ -102,12 +102,12 @@ function PdfAttachmentTile({ requestId, attachment, onOpen }: TileProps) {
       aria-label={`Open PDF ${attachment.file_name}`}
       title={attachment.file_name}
     >
-      <span className="inline-flex w-fit rounded-md bg-rose-100 px-1.5 py-0.5 text-[10px] font-extrabold tracking-wide text-rose-700">
+      <span className="inline-flex w-fit rounded-md bg-rose-100 px-1.5 py-0.5 text-xs font-extrabold tracking-wide text-rose-700">
         PDF
       </span>
       <span className="min-w-0">
         <span className="block truncate text-xs font-semibold text-slate-800">{attachment.file_name}</span>
-        <span className={`mt-0.5 block text-[10px] ${failed ? 'text-rose-700' : 'text-slate-500'}`}>
+        <span className={`mt-0.5 block text-xs ${failed ? 'text-rose-700' : 'text-slate-500'}`}>
           {busy ? 'Loading…' : failed ? 'Could not load' : 'Tap to view'}
         </span>
       </span>

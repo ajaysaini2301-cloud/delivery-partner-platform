@@ -16,7 +16,7 @@ function NotificationNavLink({ to }: { to: string }) {
           isActive ? 'bg-[#FFF1E4] text-[#C2410C]' : 'text-slate-600 hover:bg-[#FFF8F1] hover:text-slate-900'}`}>
       Notifications
       {unread > 0 && (
-        <span className="ml-1.5 rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white" aria-label={`${unread} unread`}>
+        <span className="ml-1.5 rounded-full bg-rose-600 px-1.5 py-0.5 text-xs font-bold text-white" aria-label={`${unread} unread`}>
           {unread > 99 ? '99+' : unread}
         </span>
       )}

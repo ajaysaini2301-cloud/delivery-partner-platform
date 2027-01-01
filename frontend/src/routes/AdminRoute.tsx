@@ -31,7 +31,7 @@ function AdminAccessDenied() {
   return (
     <div className="grid min-h-screen place-items-center bg-slate-50 px-4 py-10">
       <section className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-xl shadow-slate-200/60">
-        <p className="text-sm font-semibold text-indigo-700">Admin console</p>
+        <p className="text-sm font-semibold text-[#14213D]">Admin console</p>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">
           Admin access unavailable
         </h1>
@@ -42,13 +42,13 @@ function AdminAccessDenied() {
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <Link
             to="/admin/login"
-            className="rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-800 focus:outline-none focus:ring-4 focus:ring-indigo-200"
+            className="rounded-xl bg-[#14213D] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#14213D] focus:outline-none focus:ring-4 focus:ring-slate-300"
           >
             Admin sign in
           </Link>
           <Link
             to="/"
-            className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#F25C05]"
           >
             Main site
           </Link>
@@ -108,13 +108,13 @@ function AdminRoute() {
             <button
               type="button"
               onClick={() => setReloadKey((current) => current + 1)}
-              className="rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-800 focus:outline-none focus:ring-4 focus:ring-indigo-200"
+              className="rounded-xl bg-[#14213D] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#14213D] focus:outline-none focus:ring-4 focus:ring-slate-300"
             >
               Try again
             </button>
             <Link
               to="/admin/login"
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#F25C05]"
             >
               Admin sign in
             </Link>

@@ -42,11 +42,11 @@ function StatusFilterList({
       return `rounded-full px-4 py-2 text-sm font-bold transition focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 ${
         active
           ? 'bg-[#F25C05] text-white shadow-[0_6px_16px_rgba(242,92,5,0.25)]'
-          : 'bg-[#FAF7F3] text-slate-600 hover:bg-[#FFF1E4] hover:text-[#C2410C]'
+          : 'bg-[#FAF7F3] text-slate-600 hover:bg-[#FFF1E4] hover:text-[#9A3412]'
       }`
     }
     return `rounded-xl px-3.5 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 ${
-      active ? 'bg-[#FFF1E4] text-[#C2410C]' : 'text-slate-600 hover:bg-[#FFF8F1] hover:text-[#C2410C]'
+      active ? 'bg-[#FFF1E4] text-[#C2410C]' : 'text-slate-600 hover:bg-[#FFF8F1] hover:text-[#9A3412]'
     }`
   }
 

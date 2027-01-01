@@ -273,13 +273,13 @@ function ServicePartnerPicker({ delivery, tone, busy, onSelect }: ServicePartner
                     </div>
                   </div>
                   {partner.selectable ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
                       <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                       Available
                     </span>
                   ) : (
                     <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold ${unavailableTone(partner.ineligible_reason)}`}
+                      className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ${unavailableTone(partner.ineligible_reason)}`}
                     >
                       {disabledReason}
                     </span>

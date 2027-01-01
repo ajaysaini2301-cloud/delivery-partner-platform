@@ -91,7 +91,7 @@ function ServiceReview({ serviceId, onDone }: { serviceId: number; onDone: () =>
               maxLength={1000}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              className="mt-1 block w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+              className="mt-1 block w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-[#1E2F55] focus:outline-none focus:ring-2 focus:ring-slate-300"
             />
           </label>
           {actionError && <p role="alert" className="text-sm text-rose-700">{actionError}</p>}
@@ -145,7 +145,7 @@ function AdminServicesPage() {
             type="button"
             aria-pressed={status === filter.value}
             onClick={() => { setStatus(filter.value); setOffset(0) }}
-            className={`rounded-xl px-3.5 py-2 text-sm font-semibold ${status === filter.value ? 'bg-indigo-50 text-indigo-800' : 'text-slate-600 hover:bg-slate-100'}`}
+            className={`rounded-xl px-3.5 py-2 text-sm font-semibold ${status === filter.value ? 'bg-slate-100 text-[#14213D]' : 'text-slate-600 hover:bg-slate-100'}`}
           >
             {filter.label}
           </button>
@@ -156,7 +156,7 @@ function AdminServicesPage() {
           onChange={(e) => { setQuery(e.target.value); setOffset(0) }}
           placeholder="Search service or partner"
           aria-label="Search services"
-          className="ml-auto rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+          className="ml-auto rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-[#1E2F55] focus:outline-none focus:ring-2 focus:ring-slate-300"
         />
       </div>
       {loading && !data && <LoadingCard label="Loading services…" />}
@@ -178,7 +178,7 @@ function AdminServicesPage() {
                 </div>
                 <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${label.className}`}>{label.label}</span>
               </div>
-              <button type="button" onClick={() => setOpen(open === item.id ? null : item.id)} className="mt-3 text-sm font-semibold text-indigo-700 hover:underline">
+              <button type="button" onClick={() => setOpen(open === item.id ? null : item.id)} className="mt-3 text-sm font-semibold text-[#14213D] hover:underline">
                 {open === item.id ? 'Hide details' : 'Review'}
               </button>
               {open === item.id && <ServiceReview serviceId={item.id} onDone={reload} />}

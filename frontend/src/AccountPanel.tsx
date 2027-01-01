@@ -207,7 +207,7 @@ function AccountPanel({ user, onUserChange, onLoggedOut }: AccountPanelProps) {
     <>
       <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
-          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#F25C05]">Account</p>
+          <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#C2410C]">Account</p>
           <h2 className="mt-1 text-2xl font-extrabold leading-tight tracking-tight text-slate-900 sm:text-[27px]">
             Welcome, {user.full_name}
           </h2>
@@ -216,7 +216,7 @@ function AccountPanel({ user, onUserChange, onLoggedOut }: AccountPanelProps) {
           )}
         </div>
         <span
-          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold ${
+          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${
             activeLabel ? 'bg-[#FFF1E4] text-[#C2410C]' : 'bg-stone-100 text-stone-700'
           }`}
         >
@@ -249,7 +249,7 @@ function AccountPanel({ user, onUserChange, onLoggedOut }: AccountPanelProps) {
                 Active role
               </h3>
               <span
-                className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
                   activeLabel ? 'bg-[#FFF1E4] text-[#C2410C]' : 'bg-stone-100 text-stone-700'
                 }`}
               >
@@ -286,7 +286,7 @@ function AccountPanel({ user, onUserChange, onLoggedOut }: AccountPanelProps) {
                           <p className="text-[13px] font-bold text-slate-900">{ROLE_LABELS[role]}</p>
                           {role === 'partner' && (
                             <span
-                              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${approvalBadgeClass(
+                              className={`rounded-full px-2 py-0.5 text-xs font-bold ${approvalBadgeClass(
                                 user.partner_approval_status,
                               )}`}
                             >
@@ -294,12 +294,12 @@ function AccountPanel({ user, onUserChange, onLoggedOut }: AccountPanelProps) {
                             </span>
                           )}
                         </div>
-                        <p className="mt-0.5 text-[11px] leading-4 text-slate-500">
+                        <p className="mt-0.5 text-xs leading-4 text-slate-500">
                           {roleDescription(role, user)}
                         </p>
                       </div>
                       {active ? (
-                        <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                        <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
                           Active
                         </span>
                       ) : (
@@ -307,7 +307,7 @@ function AccountPanel({ user, onUserChange, onLoggedOut }: AccountPanelProps) {
                           type="button"
                           disabled={busy || (role === 'partner' && !partnerApproved)}
                           onClick={() => void switchRole(role)}
-                          className="shrink-0 rounded-lg border border-orange-200 bg-white px-3 py-1.5 text-[11px] font-bold text-[#C2410C] transition hover:bg-[#FFF4E8] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 disabled:cursor-not-allowed disabled:opacity-50"
+                          className="shrink-0 rounded-lg border border-orange-200 bg-white px-3 py-1.5 text-xs font-bold text-[#C2410C] transition hover:bg-[#FFF4E8] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           {switching === role
                             ? 'Switching…'
@@ -324,7 +324,7 @@ function AccountPanel({ user, onUserChange, onLoggedOut }: AccountPanelProps) {
             {canAddPartnerRole && (
               <div className="mt-3 rounded-xl border border-orange-200 bg-[#FFFBF7] p-3">
                 <p className="text-[13px] font-bold text-slate-900">Become a Delivery Partner</p>
-                <p className="mt-1 text-[11px] leading-4 text-slate-600">
+                <p className="mt-1 text-xs leading-4 text-slate-600">
                   Add the Delivery Partner role to this account. Your active role stays Customer;
                   partner operations unlock after admin approval and a manual role switch.
                 </p>
@@ -332,7 +332,7 @@ function AccountPanel({ user, onUserChange, onLoggedOut }: AccountPanelProps) {
                   type="button"
                   disabled={busy}
                   onClick={() => void addPartnerRole()}
-                  className="mt-2.5 rounded-lg border border-orange-200 bg-white px-3 py-1.5 text-[11px] font-bold text-[#C2410C] transition hover:bg-[#FFF4E8] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="mt-2.5 rounded-lg border border-orange-200 bg-white px-3 py-1.5 text-xs font-bold text-[#C2410C] transition hover:bg-[#FFF4E8] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {addingPartner ? 'Adding role...' : 'Become a Delivery Partner'}
                 </button>
@@ -373,7 +373,7 @@ function AccountPanel({ user, onUserChange, onLoggedOut }: AccountPanelProps) {
                   {partnerHeading}
                 </h3>
                 <span
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${approvalBadgeClass(
+                  className={`rounded-full px-2 py-0.5 text-xs font-bold ${approvalBadgeClass(
                     user.partner_approval_status,
                   )}`}
                 >
@@ -393,7 +393,7 @@ function AccountPanel({ user, onUserChange, onLoggedOut }: AccountPanelProps) {
       </div>
 
       <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#F3ECE5] pt-3">
-        <p className="text-[11px] leading-4 text-slate-500">Access is enforced by the server on every request.</p>
+        <p className="text-xs leading-4 text-slate-500">Access is enforced by the server on every request.</p>
         <button
           type="button"
           disabled={busy}

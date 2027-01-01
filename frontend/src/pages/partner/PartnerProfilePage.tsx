@@ -309,7 +309,7 @@ function PartnerProfilePage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-sm font-semibold text-[#F25C05]">Partner workspace</p>
+          <p className="text-sm font-semibold text-[#C2410C]">Partner workspace</p>
           <h1 className="mt-1 text-3xl font-semibold tracking-tight text-slate-900">
             Profile &amp; KYC
           </h1>

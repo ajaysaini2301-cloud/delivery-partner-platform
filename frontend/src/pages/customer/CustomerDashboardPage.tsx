@@ -160,7 +160,7 @@ async function loadDashboard(): Promise<DashboardData> {
 type StatTone = 'orange' | 'amber' | 'emerald' | 'rose'
 
 const STAT_TONES: Record<StatTone, string> = {
-  orange: 'bg-[#FFF1E4] text-[#F25C05]',
+  orange: 'bg-[#FFF1E4] text-[#C2410C]',
   amber: 'bg-amber-50 text-amber-600',
   emerald: 'bg-emerald-50 text-emerald-600',
   rose: 'bg-rose-50 text-rose-500',
@@ -185,7 +185,7 @@ function StatCard({ icon, label, value, note, tone }: StatCardProps) {
         <p className="font-display mt-1 text-[28px] font-extrabold leading-none tracking-tight text-slate-900 2xl:text-[32px]">
           {value}
         </p>
-        <p className="mt-1.5 text-[10.5px] leading-4 text-slate-500 2xl:mt-2 2xl:text-xs">{note}</p>
+        <p className="mt-1.5 text-xs leading-4 text-slate-500 2xl:mt-2 2xl:text-xs">{note}</p>
       </div>
     </div>
   )
@@ -303,7 +303,7 @@ function OrderTimeline({ steps }: { steps: TimelineStep[] }) {
                 step.state === 'done'
                   ? 'border-emerald-500 bg-emerald-500 text-white'
                   : step.state === 'current'
-                    ? 'border-[#F25C05] bg-white text-[#F25C05] ring-4 ring-orange-100'
+                    ? 'border-[#F25C05] bg-white text-[#C2410C] ring-4 ring-orange-100'
                     : 'border-[#E7DDD3] bg-white text-stone-400'
               }`}
             >
@@ -325,7 +325,7 @@ function OrderTimeline({ steps }: { steps: TimelineStep[] }) {
               >
                 {step.label}
               </p>
-              <p className="mt-0.5 text-[10px] leading-4 text-slate-500 2xl:text-[11px]">{step.sub}</p>
+              <p className="mt-0.5 text-xs leading-4 text-slate-500 2xl:text-xs">{step.sub}</p>
             </div>
           </li>
         )
@@ -351,8 +351,8 @@ function LocationRow({
         <CustomerIcon name="pin" className="h-3.5 w-3.5" />
       </span>
       <div className="min-w-0">
-        <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">{label}</p>
-        <p className="mt-0.5 break-words text-[11.5px] font-semibold leading-4 text-slate-700 2xl:text-xs 2xl:leading-5">
+        <p className="text-xs font-bold uppercase tracking-wide text-slate-400">{label}</p>
+        <p className="mt-0.5 break-words text-xs font-semibold leading-4 text-slate-700 2xl:text-xs 2xl:leading-5">
           {address || '—'}
         </p>
       </div>
@@ -373,7 +373,7 @@ function ActiveOrderCard({
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex flex-wrap items-center gap-2.5">
         <h2 className="text-lg font-extrabold tracking-tight text-slate-900 2xl:text-xl">Active Order</h2>
-        <span className="inline-flex items-center rounded-full bg-[#FFF1E4] px-2.5 py-1 text-[10.5px] font-bold text-[#C2410C] 2xl:text-[11.5px]">
+        <span className="inline-flex items-center rounded-full bg-[#FFF1E4] px-2.5 py-1 text-xs font-bold text-[#C2410C] 2xl:text-xs">
           {activeCount > 0
             ? `You have ${activeCount} active order${activeCount === 1 ? '' : 's'}`
             : 'No active order'}
@@ -381,7 +381,7 @@ function ActiveOrderCard({
       </div>
       <Link
         to="/customer/requests"
-        className="inline-flex items-center gap-1 text-xs font-bold text-[#F25C05] hover:text-[#C2410C] hover:underline 2xl:text-sm"
+        className="inline-flex items-center gap-1 text-xs font-bold text-[#C2410C] hover:text-[#9A3412] hover:underline 2xl:text-sm"
       >
         View All Orders
         <CustomerIcon name="arrow-right" className="h-3.5 w-3.5" />
@@ -403,12 +403,12 @@ function ActiveOrderCard({
               emptyHint="No active order — your live route map will appear here."
               ariaLabel="Customer map overview"
             />
-            <span className="pointer-events-none absolute right-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold text-slate-700 shadow 2xl:text-[11px]">
+            <span className="pointer-events-none absolute right-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-xs font-bold text-slate-700 shadow 2xl:text-xs">
               India overview
             </span>
           </div>
           <div className="mt-4 flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-orange-200 bg-[#FFF9F4] px-4 py-6 text-center 2xl:py-8">
-            <span className="grid h-12 w-12 place-items-center rounded-full bg-white text-[#F25C05] shadow-sm 2xl:h-14 2xl:w-14">
+            <span className="grid h-12 w-12 place-items-center rounded-full bg-white text-[#C2410C] shadow-sm 2xl:h-14 2xl:w-14">
               <CustomerIcon name="truck" className="h-5 w-5 2xl:h-6 2xl:w-6" />
             </span>
             <div>
@@ -459,7 +459,7 @@ function ActiveOrderCard({
         <div className="flex min-w-0 items-center gap-3">
           <span
             className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl 2xl:h-12 2xl:w-12 ${
-              isService ? 'bg-amber-50 text-amber-600' : 'bg-[#FFF1E4] text-[#F25C05]'
+              isService ? 'bg-amber-50 text-amber-600' : 'bg-[#FFF1E4] text-[#C2410C]'
             }`}
           >
             <CustomerIcon name={isService ? 'wrench' : 'box'} className="h-5 w-5 2xl:h-6 2xl:w-6" />
@@ -469,7 +469,7 @@ function ActiveOrderCard({
               <p className="font-display text-lg font-extrabold tracking-tight text-slate-900 2xl:text-xl">
                 #DP{summary.id}
               </p>
-              <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold 2xl:text-[11px] ${meta.className}`}>
+              <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold 2xl:text-xs ${meta.className}`}>
                 {meta.label}
               </span>
             </div>
@@ -483,7 +483,7 @@ function ActiveOrderCard({
           <p className="font-display text-lg font-extrabold text-slate-900 2xl:text-xl">{price}</p>
           <Link
             to={`/customer/requests/${summary.id}`}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#EADFD4] bg-white px-3.5 text-xs font-bold text-slate-700 shadow-sm transition hover:border-orange-200 hover:bg-[#FFF8F1] hover:text-[#C2410C] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 2xl:h-10 2xl:text-[13px]"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#EADFD4] bg-white px-3.5 text-xs font-bold text-slate-700 shadow-sm transition hover:border-orange-200 hover:bg-[#FFF8F1] hover:text-[#9A3412] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 2xl:h-10 2xl:text-[13px]"
           >
             Details
             <CustomerIcon name="arrow-right" className="h-3.5 w-3.5" />
@@ -509,7 +509,7 @@ function ActiveOrderCard({
               }
               ariaLabel={isService ? 'Service work location map' : 'Delivery route map'}
             />
-            <span className="pointer-events-none absolute right-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold text-slate-700 shadow 2xl:text-[11px]">
+            <span className="pointer-events-none absolute right-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-xs font-bold text-slate-700 shadow 2xl:text-xs">
               {isService ? 'Work location' : 'Live route'}
             </span>
             {directionsPoint && (
@@ -517,7 +517,7 @@ function ActiveOrderCard({
                 href={googleMapsDirectionsUrl(directionsPoint.latitude, directionsPoint.longitude)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-[10.5px] font-bold text-[#C2410C] shadow-sm ring-1 ring-orange-100 transition hover:bg-[#FFF4E8] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 2xl:text-[11px]"
+                className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-xs font-bold text-[#C2410C] shadow-sm ring-1 ring-orange-100 transition hover:bg-[#FFF4E8] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 2xl:text-xs"
               >
                 <CustomerIcon name="navigation" className="h-3.5 w-3.5" />
                 Open in Maps
@@ -527,7 +527,7 @@ function ActiveOrderCard({
         </div>
 
         <aside className="rounded-2xl border border-[#F1E8DF] bg-[#FFFCF8] p-4 lg:col-span-2 xl:col-span-1">
-          <p className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-slate-400">
+          <p className="text-xs font-bold uppercase tracking-[0.08em] text-slate-400">
             {isService ? 'Service Partner' : 'Delivery Partner'}
           </p>
 
@@ -542,13 +542,13 @@ function ActiveOrderCard({
                     {partner.name}
                   </p>
                   {kycVerified && (
-                    <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                    <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700">
                       <CustomerIcon name="check" className="h-3 w-3" />
                       KYC Verified
                     </span>
                   )}
                   {typeof ratingAvg === 'number' && (
-                    <p className="mt-1.5 flex items-center gap-1 text-[11px] font-semibold text-slate-600">
+                    <p className="mt-1.5 flex items-center gap-1 text-xs font-semibold text-slate-600">
                       <CustomerIcon name="star" className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
                       {ratingAvg.toFixed(1)}
                       <span className="font-medium text-slate-400">
@@ -562,14 +562,14 @@ function ActiveOrderCard({
               <div className="mt-4 grid grid-cols-2 gap-2">
                 <Link
                   to={`/customer/requests/${summary.id}`}
-                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#FFF4E8] px-3 text-[11.5px] font-bold text-[#C2410C] transition hover:bg-[#FFE8D2] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 2xl:h-10 2xl:text-xs"
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#FFF4E8] px-3 text-xs font-bold text-[#C2410C] transition hover:bg-[#FFE8D2] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 2xl:h-10 2xl:text-xs"
                 >
                   <CustomerIcon name="chat" className="h-3.5 w-3.5 2xl:h-4 2xl:w-4" />
                   Chat
                 </Link>
                 <Link
                   to={`/customer/requests/${summary.id}`}
-                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-[#EADFD4] bg-white px-3 text-[11.5px] font-bold text-slate-700 shadow-sm transition hover:border-orange-200 hover:bg-[#FFF8F1] hover:text-[#C2410C] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 2xl:h-10 2xl:text-xs"
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-[#EADFD4] bg-white px-3 text-xs font-bold text-slate-700 shadow-sm transition hover:border-orange-200 hover:bg-[#FFF8F1] hover:text-[#9A3412] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 2xl:h-10 2xl:text-xs"
                 >
                   Details
                   <CustomerIcon name="arrow-right" className="h-3.5 w-3.5" />
@@ -578,12 +578,12 @@ function ActiveOrderCard({
             </>
           ) : (
             <div className="mt-3 flex items-center gap-3 rounded-xl bg-[#FFF9F4] p-3">
-              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white text-[#F25C05] shadow-sm">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white text-[#C2410C] shadow-sm">
                 <CustomerIcon name="user" className="h-5 w-5" />
               </span>
               <div className="min-w-0">
                 <p className="text-xs font-extrabold text-slate-900 2xl:text-[13px]">Finding a partner</p>
-                <p className="mt-0.5 text-[10.5px] leading-4 text-slate-500 2xl:text-[11px]">
+                <p className="mt-0.5 text-xs leading-4 text-slate-500 2xl:text-xs">
                   {isService
                     ? 'Qualified partners are being invited'
                     : 'Nearby partners are being notified'}
@@ -622,7 +622,7 @@ function RecentOrders({ items }: { items: DeliverySummary[] }) {
         </h2>
         <Link
           to="/customer/requests"
-          className="inline-flex items-center gap-1 text-xs font-bold text-[#F25C05] hover:text-[#C2410C] hover:underline 2xl:text-sm"
+          className="inline-flex items-center gap-1 text-xs font-bold text-[#C2410C] hover:text-[#9A3412] hover:underline 2xl:text-sm"
         >
           View All
           <CustomerIcon name="arrow-right" className="h-3.5 w-3.5" />
@@ -631,16 +631,16 @@ function RecentOrders({ items }: { items: DeliverySummary[] }) {
 
       {items.length === 0 ? (
         <div className="mt-4 flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-orange-200 bg-[#FFF9F4] px-4 py-10 text-center">
-          <span className="grid h-11 w-11 place-items-center rounded-full bg-white text-[#F25C05] shadow-sm">
+          <span className="grid h-11 w-11 place-items-center rounded-full bg-white text-[#C2410C] shadow-sm">
             <CustomerIcon name="box" className="h-5 w-5" />
           </span>
           <p className="mt-3 text-xs font-bold text-slate-800 2xl:text-sm">No orders yet</p>
-          <p className="mt-1 max-w-[200px] text-[10.5px] leading-4 text-slate-500 2xl:text-xs 2xl:leading-5">
+          <p className="mt-1 max-w-[200px] text-xs leading-4 text-slate-500 2xl:text-xs 2xl:leading-5">
             Your recent deliveries and service requests will show up here.
           </p>
           <Link
             to="/customer/requests/new"
-            className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[#F25C05] px-3.5 py-2 text-[11px] font-bold text-white shadow-[0_8px_20px_rgba(242,92,5,0.22)] transition hover:bg-[#DC5200] focus:outline-none focus:ring-4 focus:ring-[#F25C05]/20"
+            className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[#F25C05] px-3.5 py-2 text-xs font-bold text-white shadow-[0_8px_20px_rgba(242,92,5,0.22)] transition hover:bg-[#DC5200] focus:outline-none focus:ring-4 focus:ring-[#F25C05]/20"
           >
             <CustomerIcon name="plus" className="h-3.5 w-3.5" />
             Book a Delivery
@@ -663,7 +663,7 @@ function RecentOrders({ items }: { items: DeliverySummary[] }) {
                 >
                   <span
                     className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl 2xl:h-11 2xl:w-11 ${
-                      isService ? 'bg-amber-50 text-amber-600' : 'bg-[#FFF1E4] text-[#F25C05]'
+                      isService ? 'bg-amber-50 text-amber-600' : 'bg-[#FFF1E4] text-[#C2410C]'
                     }`}
                   >
                     <CustomerIcon name={isService ? 'wrench' : 'box'} className="h-4 w-4 2xl:h-5 2xl:w-5" />
@@ -672,18 +672,18 @@ function RecentOrders({ items }: { items: DeliverySummary[] }) {
                     <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
                       <span className="text-xs font-extrabold text-slate-900 2xl:text-sm">#DP{item.id}</span>
                       <span
-                        className={`inline-flex rounded-full px-2 py-0.5 text-[9.5px] font-bold 2xl:text-[10px] ${meta.className}`}
+                        className={`inline-flex rounded-full px-2 py-0.5 text-xs font-bold 2xl:text-xs ${meta.className}`}
                       >
                         {meta.label}
                       </span>
                     </span>
                     <span
-                      className="mt-1 block truncate text-[11px] font-medium text-slate-500 2xl:text-xs"
+                      className="mt-1 block truncate text-xs font-medium text-slate-500 2xl:text-xs"
                       title={locationLine}
                     >
                       {locationLine}
                     </span>
-                    <span className="mt-1 block text-[10px] text-slate-400 2xl:text-[11px]">
+                    <span className="mt-1 block text-xs text-slate-400 2xl:text-xs">
                       {formatOrderTime(item.created_at)}
                     </span>
                   </span>
@@ -693,7 +693,7 @@ function RecentOrders({ items }: { items: DeliverySummary[] }) {
                     </span>
                     <CustomerIcon
                       name="chevron-right"
-                      className="h-4 w-4 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-[#F25C05] 2xl:h-5 2xl:w-5"
+                      className="h-4 w-4 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-[#C2410C] 2xl:h-5 2xl:w-5"
                     />
                   </span>
                 </Link>
@@ -733,11 +733,11 @@ function NeedsAttention({ items }: { items: DeliverySummary[] }) {
                 <span className="block truncate text-xs font-extrabold text-slate-900 2xl:text-sm">
                   #DP{item.id} · {requestTitle(item)}
                 </span>
-                <span className="mt-0.5 block text-[11px] leading-4 text-amber-900/80 2xl:text-xs">
+                <span className="mt-0.5 block text-xs leading-4 text-amber-900/80 2xl:text-xs">
                   {ACTION_HINT[item.status]}
                 </span>
               </span>
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#F25C05] px-3 py-1.5 text-[11px] font-bold text-white">
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#F25C05] px-3 py-1.5 text-xs font-bold text-white">
                 Open
                 <CustomerIcon name="arrow-right" className="h-3.5 w-3.5" />
               </span>
@@ -765,11 +765,11 @@ function OtherActiveOrders({ items }: { items: DeliverySummary[] }) {
               >
                 <span className="min-w-0">
                   <span className="block text-xs font-extrabold text-slate-900 2xl:text-sm">#DP{item.id}</span>
-                  <span className="mt-0.5 block truncate text-[11px] font-medium text-slate-500 2xl:text-xs">
+                  <span className="mt-0.5 block truncate text-xs font-medium text-slate-500 2xl:text-xs">
                     {requestTitle(item)}
                   </span>
                 </span>
-                <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${meta.className}`}>
+                <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${meta.className}`}>
                   {meta.label}
                 </span>
               </Link>
@@ -860,7 +860,7 @@ function CustomerDashboardPage() {
       {error && (
         <p
           role="status"
-          className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800 2xl:px-4 2xl:py-2.5 2xl:text-xs"
+          className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 2xl:px-4 2xl:py-2.5 2xl:text-xs"
         >
           Could not refresh right now — showing the last loaded data.
         </p>
@@ -884,17 +884,17 @@ function CustomerDashboardPage() {
               id="dashboard_greeting"
               className="text-[24px] font-extrabold leading-tight tracking-tight text-slate-900 sm:text-[28px] 2xl:text-[34px]"
             >
-              {greetingForNow()}, <span className="text-[#F25C05]">{firstNameOf(user.full_name)}!</span>
+              {greetingForNow()}, <span className="text-[#C2410C]">{firstNameOf(user.full_name)}!</span>
               <CustomerIcon
                 name="wave"
-                className="ml-1.5 inline-block h-5 w-5 align-[-3px] text-[#F25C05] 2xl:ml-2 2xl:h-7 2xl:w-7"
+                className="ml-1.5 inline-block h-5 w-5 align-[-3px] text-[#C2410C] 2xl:ml-2 2xl:h-7 2xl:w-7"
               />
             </h1>
             <p className="mt-1.5 text-xs leading-5 text-slate-600 sm:text-sm 2xl:mt-2 2xl:text-[15px] 2xl:leading-6">
               Everything you need to manage deliveries and local services, all in one place.
             </p>
-            <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-orange-100 bg-white/80 px-3 py-1.5 text-[11px] font-semibold text-slate-700 shadow-sm 2xl:mt-4 2xl:px-3.5 2xl:py-2 2xl:text-xs">
-              <CustomerIcon name="calendar" className="h-3.5 w-3.5 text-[#F25C05] 2xl:h-4 2xl:w-4" />
+            <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-orange-100 bg-white/80 px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm 2xl:mt-4 2xl:px-3.5 2xl:py-2 2xl:text-xs">
+              <CustomerIcon name="calendar" className="h-3.5 w-3.5 text-[#C2410C] 2xl:h-4 2xl:w-4" />
               <time dateTime={new Date().toISOString().slice(0, 10)}>{todayLabel()}</time>
             </div>
           </div>

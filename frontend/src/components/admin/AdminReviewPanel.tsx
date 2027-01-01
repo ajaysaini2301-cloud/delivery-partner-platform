@@ -48,10 +48,10 @@ const ReviewStepStyles = {
     description: 'text-emerald-800',
   },
   current: {
-    box: 'border-indigo-300 bg-indigo-50',
-    badge: 'bg-indigo-700 text-white',
-    title: 'text-indigo-950',
-    description: 'text-indigo-800',
+    box: 'border-slate-300 bg-slate-100',
+    badge: 'bg-[#14213D] text-white',
+    title: 'text-[#14213D]',
+    description: 'text-[#14213D]',
   },
   upcoming: {
     box: 'border-slate-200 bg-white',
@@ -229,7 +229,7 @@ function AdminReviewPanel({
       ? 'bg-emerald-700 hover:bg-emerald-800 focus:ring-emerald-200'
       : action === 'rejected'
         ? 'bg-rose-700 hover:bg-rose-800 focus:ring-rose-200'
-        : 'bg-indigo-700 hover:bg-indigo-800 focus:ring-indigo-200'
+        : 'bg-[#14213D] hover:bg-[#14213D] focus:ring-slate-300'
 
   return (
     <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
@@ -281,7 +281,7 @@ function AdminReviewPanel({
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className={`text-sm font-semibold ${style.title}`}>{step.title}</p>
-                  <span className={`text-[10px] font-bold uppercase tracking-wide ${style.description}`}>
+                  <span className={`text-xs font-bold uppercase tracking-wide ${style.description}`}>
                     {step.state === 'done' ? 'Done' : step.state === 'current' ? 'Current' : 'Upcoming'}
                   </span>
                 </div>
@@ -293,11 +293,11 @@ function AdminReviewPanel({
       </ol>
 
       {pendingService && currentStatus !== 'approved' && currentStatus !== 'rejected' && (
-        <div className="mt-4 rounded-2xl border border-indigo-200 bg-indigo-50 p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-indigo-700">
+        <div className="mt-4 rounded-2xl border border-slate-300 bg-slate-100 p-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-[#14213D]">
             Combined approval
           </p>
-          <p className="mt-1 text-sm leading-6 text-indigo-950">
+          <p className="mt-1 text-sm leading-6 text-[#14213D]">
             Pending service: <span className="font-semibold">{pendingService.service_name}</span>.{' '}
             {decisionTargets.includes('approved')
               ? "Approving this application approves the partner's KYC and this service together."
@@ -318,7 +318,7 @@ function AdminReviewPanel({
             type="button"
             disabled={submitting}
             onClick={handleStartReview}
-            className="mt-3 inline-flex items-center rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-800 focus:outline-none focus:ring-4 focus:ring-indigo-200 disabled:cursor-not-allowed disabled:opacity-60"
+            className="mt-3 inline-flex items-center rounded-xl bg-[#14213D] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#14213D] focus:outline-none focus:ring-4 focus:ring-slate-300 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {submitting ? (
               <>
@@ -335,7 +335,7 @@ function AdminReviewPanel({
       {decisionTargets.length > 0 && (
         <form onSubmit={handleDecisionSubmit} noValidate className="mt-5 space-y-5">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-indigo-700">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[#14213D]">
               Step 2 of 2
             </p>
             <h3 className="mt-0.5 text-sm font-semibold text-slate-900">Record decision</h3>
@@ -353,7 +353,7 @@ function AdminReviewPanel({
                     key={option.value}
                     className={`flex cursor-pointer gap-3 rounded-2xl border p-3.5 transition ${
                       selected
-                        ? 'border-indigo-500 bg-indigo-50 ring-2 ring-indigo-100'
+                        ? 'border-[#1E2F55] bg-slate-100 ring-2 ring-slate-200'
                         : 'border-slate-200 hover:border-slate-300'
                     }`}
                   >
@@ -368,7 +368,7 @@ function AdminReviewPanel({
                         setActionError('')
                         if (option.value !== 'resubmission_required') setRequiredDocs([])
                       }}
-                      className="mt-1 accent-indigo-600"
+                      className="mt-1 accent-[#14213D]"
                     />
                     <span>
                       <span className="block text-sm font-semibold text-slate-900">
@@ -408,7 +408,7 @@ function AdminReviewPanel({
                       ? 'Explain why this application is rejected.'
                       : 'Explain what the partner needs to replace before resubmitting.'
               }
-              className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm leading-6 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
+              className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm leading-6 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1E2F55] focus:ring-4 focus:ring-slate-200 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
             />
             <div className="mt-1 flex items-center justify-between gap-2 text-xs text-slate-500">
               <span>
@@ -437,7 +437,7 @@ function AdminReviewPanel({
                       type="checkbox"
                       checked={requiredDocs.includes(docType)}
                       onChange={() => toggleRequiredDoc(docType)}
-                      className="accent-indigo-600"
+                      className="accent-[#14213D]"
                     />
                     {DOCUMENT_TYPE_LABELS[docType]}
                   </label>

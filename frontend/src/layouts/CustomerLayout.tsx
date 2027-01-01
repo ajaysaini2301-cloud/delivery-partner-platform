@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { authApi, getApiError } from '../api'
 import type { AuthUser } from '../api'
-import { ScooterLogo } from '../components/customer/CustomerArt'
+import { BrandBadge } from '../components/common/BrandMark'
 import { CustomerIcon } from '../components/customer/CustomerIcons'
 import type { CustomerIconName } from '../components/customer/CustomerIcons'
 import {
@@ -110,14 +110,10 @@ function CustomerLayoutContent({ user, onLoggedOut }: CustomerLayoutProps) {
         <div className="flex items-center justify-between gap-2 px-4 pb-2.5 pt-4 2xl:gap-3 2xl:px-6 2xl:pb-4 2xl:pt-7">
           <Link
             to="/customer/dashboard"
+            aria-label="Dashboard home"
             className="flex min-w-0 items-center gap-2 rounded-xl focus:outline-none focus:ring-2 focus:ring-white/70 2xl:gap-3"
           >
-            <ScooterLogo className="h-9 w-9 shrink-0 2xl:h-11 2xl:w-11" />
-            <span className="font-display text-[14px] font-extrabold leading-[1.15] tracking-tight 2xl:text-[17px]">
-              Delivery Partner
-              <br />
-              Platform
-            </span>
+            <BrandBadge className="h-11 w-11 2xl:h-12 2xl:w-12" />
           </Link>
           <button
             type="button"
@@ -189,11 +185,11 @@ function CustomerLayoutContent({ user, onLoggedOut }: CustomerLayoutProps) {
               <Link
                 to="/customer/notifications"
                 aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
-                className="relative grid h-9 w-9 place-items-center rounded-full text-slate-700 transition hover:bg-[#FFF4E8] hover:text-[#C2410C] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 2xl:h-10 2xl:w-10"
+                className="relative grid h-9 w-9 place-items-center rounded-full text-slate-700 transition hover:bg-[#FFF4E8] hover:text-[#9A3412] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 2xl:h-10 2xl:w-10"
               >
                 <CustomerIcon name="bell" className="h-[18px] w-[18px] 2xl:h-[22px] 2xl:w-[22px]" />
                 {unread > 0 && (
-                  <span className="absolute right-0 top-0 grid h-4 min-w-4 place-items-center rounded-full bg-[#F25C05] px-1 text-[9px] font-bold leading-none text-white ring-2 ring-white 2xl:right-0.5 2xl:top-0.5 2xl:h-[18px] 2xl:min-w-[18px] 2xl:text-[10px]">
+                  <span className="absolute right-0 top-0 grid h-4 min-w-4 place-items-center rounded-full bg-[#F25C05] px-1 text-xs font-bold leading-none text-white ring-2 ring-white 2xl:right-0.5 2xl:top-0.5 2xl:h-[18px] 2xl:min-w-[18px] 2xl:text-xs">
                     {unread > 99 ? '99+' : unread}
                   </span>
                 )}
@@ -204,14 +200,14 @@ function CustomerLayoutContent({ user, onLoggedOut }: CustomerLayoutProps) {
                 title="Account settings and role switch"
                 className="flex items-center gap-2 rounded-xl px-1 py-1 transition hover:bg-[#FFF8F1] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 2xl:gap-2.5 2xl:px-1.5"
               >
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#FFF1E4] text-[11px] font-extrabold text-[#C2410C] ring-2 ring-orange-100 2xl:h-10 2xl:w-10 2xl:text-sm">
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#FFF1E4] text-xs font-extrabold text-[#C2410C] ring-2 ring-orange-100 2xl:h-10 2xl:w-10 2xl:text-sm">
                   {initials}
                 </span>
                 <span className="hidden min-w-0 text-left sm:block">
                   <span className="block max-w-[130px] truncate text-xs font-bold text-slate-900 2xl:text-sm">
                     {user.full_name}
                   </span>
-                  <span className="block text-[10px] text-slate-500 2xl:text-xs">Customer</span>
+                  <span className="block text-xs text-slate-500 2xl:text-xs">Customer</span>
                 </span>
                 <CustomerIcon name="chevron-down" className="hidden h-3.5 w-3.5 shrink-0 text-slate-500 sm:block 2xl:h-4 2xl:w-4" />
               </Link>

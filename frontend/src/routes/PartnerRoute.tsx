@@ -29,7 +29,7 @@ function PartnerAccessDenied() {
   return (
     <div className="grid min-h-screen place-items-center bg-[#FAF7F3] px-4 py-10">
       <section className="w-full max-w-md rounded-3xl border border-[#F1E8DF] bg-white p-8 text-center shadow-[0_12px_36px_rgba(120,72,30,0.08)]">
-        <p className="text-sm font-semibold text-[#F25C05]">Partner workspace</p>
+        <p className="text-sm font-semibold text-[#C2410C]">Partner workspace</p>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">Partner access required</h1>
         <p className="mt-3 text-sm leading-6 text-slate-500">
           This account does not have the Delivery Partner role assigned. Return to your account to continue.

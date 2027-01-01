@@ -49,7 +49,7 @@ function CustomerRoleGate({
         <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#FFF1E4] text-lg font-extrabold text-[#C2410C]">
           DP
         </span>
-        <p className="mt-4 text-xs font-bold uppercase tracking-[0.12em] text-[#F25C05]">
+        <p className="mt-4 text-xs font-bold uppercase tracking-[0.12em] text-[#C2410C]">
           Customer workspace
         </p>
         <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">

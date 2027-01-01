@@ -675,7 +675,7 @@ function NewRequestPage() {
       <form onSubmit={handleReviewSubmit} noValidate className="mx-auto max-w-6xl">
         <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#F25C05]">New request</p>
+            <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#C2410C]">New request</p>
             <h1 className="mt-0.5 text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
               Create New Request
             </h1>
@@ -728,10 +728,10 @@ function NewRequestPage() {
                 <section className="px-4 py-4 sm:px-5">
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <h3 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
-                      <CustomerIcon name="wrench" className="h-4 w-4 text-[#F25C05]" />
+                      <CustomerIcon name="wrench" className="h-4 w-4 text-[#C2410C]" />
                       Details
                     </h3>
-                    <span className="text-[11px] text-slate-400">
+                    <span className="text-xs text-slate-400">
                       {workType === 'on_site'
                         ? 'Select a service first · you choose the partner after posting'
                         : 'Pick a service to choose one partner after posting'}
@@ -778,7 +778,7 @@ function NewRequestPage() {
                         />
                       </label>
                       {fieldError('details')}
-                      <p className="text-[11px] leading-4 text-slate-400">
+                      <p className="text-xs leading-4 text-slate-400">
                         {selectedOnSiteService
                           ? `After posting, you will see partners offering ${selectedOnSiteService.service_name} and choose one.`
                           : 'Tip: mention the job type, size and what you already have.'}
@@ -832,7 +832,7 @@ function NewRequestPage() {
                           {fieldError('details')}
                         </div>
                       </div>
-                      <p className="text-[11px] leading-4 text-slate-400">
+                      <p className="text-xs leading-4 text-slate-400">
                         {selectedService
                           ? `After posting, you will see partners offering ${selectedService.service_name} and choose one to send the request to.`
                           : 'Tip: mention size, weight and if the item is fragile.'}
@@ -845,11 +845,11 @@ function NewRequestPage() {
                 <section className="px-4 py-4 sm:px-5">
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <h3 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
-                      <CustomerIcon name="pin" className="h-4 w-4 text-[#F25C05]" />
+                      <CustomerIcon name="pin" className="h-4 w-4 text-[#C2410C]" />
                       Location
                     </h3>
                     {workType === 'on_site' && (
-                      <span className="text-[11px] text-slate-400">
+                      <span className="text-xs text-slate-400">
                         Partners see only your area before you connect
                       </span>
                     )}
@@ -885,11 +885,11 @@ function NewRequestPage() {
                             placeholder="House / flat, street, area and Jaipur"
                           />
                           {workPoint ? (
-                            <p className="mt-1 text-[11px] font-medium text-emerald-600">
+                            <p className="mt-1 text-xs font-medium text-emerald-600">
                               Location pin set.
                             </p>
                           ) : (
-                            <p className="mt-1 text-[11px] text-slate-400">
+                            <p className="mt-1 text-xs text-slate-400">
                               Choose a suggestion, use your current location, or press Find location.
                             </p>
                           )}
@@ -914,7 +914,7 @@ function NewRequestPage() {
                             />
                           </label>
                           {fieldError('workLocality')}
-                          <p className="mt-1 text-[11px] text-slate-400">e.g. area, landmark or locality</p>
+                          <p className="mt-1 text-xs text-slate-400">e.g. area, landmark or locality</p>
                         </div>
                       </div>
                       <details className="mt-2 rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2">
@@ -1000,10 +1000,10 @@ function NewRequestPage() {
                           onClick={() => setShowRouteMap((value) => !value)}
                           className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#F25C05]/25"
                         >
-                          <CustomerIcon name="pin" className="h-3.5 w-3.5 text-[#F25C05]" />
+                          <CustomerIcon name="pin" className="h-3.5 w-3.5 text-[#C2410C]" />
                           {showRouteMap ? 'Hide route map' : 'Show route map'}
                         </button>
-                        <span className="text-[11px] text-slate-400">
+                        <span className="text-xs text-slate-400">
                           Optional: drag the pins to adjust exact points
                         </span>
                       </div>
@@ -1058,7 +1058,7 @@ function NewRequestPage() {
 
                       {showRouteMap && (
                         <div className="mt-3">
-                          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
                             <span>
                               Search for an address to place a pin, then drag either marker on the map.
                             </span>
@@ -1102,7 +1102,7 @@ function NewRequestPage() {
                   <div className="grid gap-4 md:grid-cols-2">
                     <div>
                       <h3 className="mb-2 flex items-center gap-2 text-sm font-extrabold text-slate-900">
-                        <CustomerIcon name="calendar" className="h-4 w-4 text-[#F25C05]" />
+                        <CustomerIcon name="calendar" className="h-4 w-4 text-[#C2410C]" />
                         {workType === 'on_site' ? 'Preferred time' : 'Delivery time'}
                       </h3>
                       {workType === 'on_site' ? (
@@ -1155,12 +1155,12 @@ function NewRequestPage() {
                                   clearErrors('timing')
                                 }}
                               />
-                              <span className="mt-1 block text-[11px] font-normal text-slate-400">
+                              <span className="mt-1 block text-xs font-normal text-slate-400">
                                 1 hour to 60 days from now.
                               </span>
                             </label>
                           ) : (
-                            <p className="mt-2 text-[11px] text-slate-400">
+                            <p className="mt-2 text-xs text-slate-400">
                               Partners can propose a suitable start time.
                             </p>
                           )}
@@ -1227,7 +1227,7 @@ function NewRequestPage() {
                                 inputMode="numeric"
                                 className={input}
                               />
-                              <span className="mt-1 block text-[11px] font-normal text-slate-400">
+                              <span className="mt-1 block text-xs font-normal text-slate-400">
                                 15 to 720 minutes.
                               </span>
                             </label>
@@ -1244,13 +1244,13 @@ function NewRequestPage() {
                                   clearErrors('timing')
                                 }}
                               />
-                              <span className="mt-1 block text-[11px] font-normal text-slate-400">
+                              <span className="mt-1 block text-xs font-normal text-slate-400">
                                 30 minutes to 14 days from now.
                               </span>
                             </label>
                           )}
                           {pickupTimingMode === 'now' && (
-                            <p className="mt-2 text-[11px] text-slate-400">Start the delivery now.</p>
+                            <p className="mt-2 text-xs text-slate-400">Start the delivery now.</p>
                           )}
                           {fieldError('timing')}
                         </>
@@ -1259,7 +1259,7 @@ function NewRequestPage() {
 
                     <div>
                       <h3 className="mb-2 flex items-center gap-2 text-sm font-extrabold text-slate-900">
-                        <CustomerIcon name="wallet" className="h-4 w-4 text-[#F25C05]" />
+                        <CustomerIcon name="wallet" className="h-4 w-4 text-[#C2410C]" />
                         {workType === 'on_site' ? 'Budget' : 'Delivery charge'}
                       </h3>
                       {workType === 'on_site' ? (
@@ -1278,7 +1278,7 @@ function NewRequestPage() {
                             />
                           </label>
                           {fieldError('budget')}
-                          <p className="mt-1 text-[11px] text-slate-400">
+                          <p className="mt-1 text-xs text-slate-400">
                             Rs 50 – Rs 50,00,000, or leave empty for quotes.
                           </p>
                         </>
@@ -1332,7 +1332,7 @@ function NewRequestPage() {
                             </div>
                           </div>
                           {fieldError('price')}
-                          <p className="mt-1 text-[11px] text-slate-400">
+                          <p className="mt-1 text-xs text-slate-400">
                             Rs 10 – Rs 50,000. Negotiable lets the partner counter.
                           </p>
                         </>
@@ -1344,7 +1344,7 @@ function NewRequestPage() {
                 <section className="px-4 py-4 sm:px-5">
                   <div className="mb-2 flex items-center justify-between gap-2">
                     <h3 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
-                      <CustomerIcon name="file" className="h-4 w-4 text-[#F25C05]" />
+                      <CustomerIcon name="file" className="h-4 w-4 text-[#C2410C]" />
                       Attachments{' '}
                       <span className="font-normal text-slate-400">
                         (optional · {attachments.length}/{MAX_ATTACHMENTS})
@@ -1374,7 +1374,7 @@ function NewRequestPage() {
                     }`}
                   >
                     <p className="flex items-center gap-2 text-xs text-slate-500">
-                      <CustomerIcon name="upload" className="h-4 w-4 shrink-0 text-[#F25C05]" />
+                      <CustomerIcon name="upload" className="h-4 w-4 shrink-0 text-[#C2410C]" />
                       <span>
                         <span className="font-semibold text-slate-700">Drop files here</span> · JPEG,
                         PNG, WEBP or PDF · max 10 MB each
@@ -1410,18 +1410,18 @@ function NewRequestPage() {
                               className="h-8 w-8 shrink-0 rounded-md object-cover"
                             />
                           ) : (
-                            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-rose-50 text-[9px] font-extrabold text-rose-700">
+                            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-rose-50 text-xs font-extrabold text-rose-700">
                               PDF
                             </span>
                           )}
                           <span className="min-w-0 max-w-[140px]">
                             <span
-                              className="block truncate text-[11px] font-semibold text-slate-700"
+                              className="block truncate text-xs font-semibold text-slate-700"
                               title={attachment.file.name}
                             >
                               {attachment.file.name}
                             </span>
-                            <span className="block text-[10px] text-slate-400">
+                            <span className="block text-xs text-slate-400">
                               {formatFileSize(attachment.file.size)}
                             </span>
                           </span>
@@ -1503,7 +1503,7 @@ function NewRequestPage() {
             <section className={card}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm font-extrabold text-slate-900">Request Summary</h2>
-                <span className="rounded-full bg-[#FFF1E4] px-2 py-0.5 text-[10px] font-bold text-[#C2410C]">
+                <span className="rounded-full bg-[#FFF1E4] px-2 py-0.5 text-xs font-bold text-[#C2410C]">
                   {workType === 'on_site' ? 'On-site' : 'Pickup & drop'}
                 </span>
               </div>
@@ -1545,7 +1545,7 @@ function NewRequestPage() {
 
             <div className="rounded-2xl border border-orange-100 bg-[#FFF9F4] px-3.5 py-3 text-xs leading-5 text-[#9A3412]">
               <p className="font-bold">You choose the partner</p>
-              <p className="mt-0.5 text-[11px] leading-4 text-[#9A3412]/80">
+              <p className="mt-0.5 text-xs leading-4 text-[#9A3412]/80">
                 Only the one partner you select receives this request. Busy or offline partners stay
                 visible but can't be selected.
               </p>

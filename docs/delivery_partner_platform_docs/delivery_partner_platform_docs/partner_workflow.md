@@ -17,7 +17,9 @@ Register (or add the Partner role) → profile + identity KYC → Admin approves
 | Accepting new work | Toggle |
 | Vehicle / max load | Pickup-drop only, optional |
 
-Saving creates the service as **pending**. It can be created before KYC approval, but matching needs both approvals.
+Saving creates the service as **pending**. It can be added or updated only after KYC is submitted (`not_submitted`, `draft`, and `rejected` block service changes); matching still needs both approvals.
+
+**Combined approval:** the Partner can add or update the service while KYC is submitted or under review. The Admin reviews KYC and service together on the application detail page; approving KYC approves any pending service in the same transaction. A service can never be approved before the Partner's KYC is approved. After approval, non-reviewed edits stay approved; name/description/mode edits go back to pending for separate review.
 
 **Status:** pending → approved / rejected (reason) ; approved → suspended (reason) → approved (reinstated). The Admin's reason and the review history are shown to the Partner, and each decision is notified.
 

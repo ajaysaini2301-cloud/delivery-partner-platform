@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { getApiError } from '../../api'
+import LocationPickerField from '../../components/maps/LocationPickerField'
 import { latestAdultDateOfBirth, validatePartnerProfile } from '../../schemas/partnerValidation'
 import type { ProfileFieldErrors, ProfileFormValues } from '../../schemas/partnerValidation'
 import { partnerService } from '../../services/partnerService'
@@ -21,8 +22,8 @@ const EMPTY_VALUES: ProfileFormValues = {
 }
 
 function fieldClass(hasError: boolean): string {
-  return `mt-1.5 block w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 disabled:bg-slate-50 ${
-    hasError ? 'border-rose-400' : 'border-slate-200'
+  return `mt-1.5 block w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#F25C05] focus:ring-4 focus:ring-[#F25C05]/15 disabled:bg-[#FAF7F3] ${
+    hasError ? 'border-rose-400' : 'border-[#EFE5DA]'
   }`
 }
 
@@ -104,7 +105,7 @@ export function PartnerProfileForm({
   const maxDateOfBirth = latestAdultDateOfBirth()
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="mt-4 border-t border-slate-100 pt-4">
+    <form onSubmit={handleSubmit} noValidate className="mt-4 border-t border-[#F3ECE5] pt-4">
       <p className="text-sm leading-6 text-slate-500">
         Fields marked with an asterisk are required. Date of birth must show you are at least 18 years old.
       </p>
@@ -176,33 +177,27 @@ export function PartnerProfileForm({
         </div>
 
         <div className="sm:col-span-2">
-          <label htmlFor="address_line" className="text-sm font-medium text-slate-700">
-            Address <span aria-hidden="true">*</span>
-          </label>
-          <input
+          <LocationPickerField
             id="address_line"
-            name="address_line"
-            type="text"
-            autoComplete="street-address"
-            maxLength={255}
-            required
-            value={values.address_line}
-            onChange={(event) => updateField('address_line', event.target.value)}
+            label="Address *"
+            address={values.address_line}
+            onAddressChange={(value) => updateField('address_line', value)}
+            onSelectLocation={(selection) => {
+              if (selection.address) updateField('address_line', selection.address)
+              if (selection.city) updateField('city', selection.city)
+              if (selection.state) updateField('state', selection.state)
+              if (selection.pincode) {
+                const digits = selection.pincode.replace(/\D/g, '').slice(0, 6)
+                if (digits) updateField('pincode', digits)
+              }
+            }}
             onBlur={() => validateField('address_line')}
+            error={errors.address_line}
+            hint="5–255 characters. Pick a suggestion or press Find location to fill city, state and pincode."
             placeholder="House / flat, street and locality"
-            aria-invalid={Boolean(errors.address_line)}
-            aria-describedby={errors.address_line ? 'address_line_error' : 'address_line_hint'}
-            className={fieldClass(Boolean(errors.address_line))}
+            maxLength={255}
+            showCurrentLocation={false}
           />
-          {errors.address_line ? (
-            <p id="address_line_error" role="alert" className="mt-1 text-xs text-rose-700">
-              {errors.address_line}
-            </p>
-          ) : (
-            <p id="address_line_hint" className="mt-1 text-xs text-slate-500">
-              5–255 characters. Use a single line for the street address.
-            </p>
-          )}
         </div>
 
         <div>
@@ -272,7 +267,7 @@ export function PartnerProfileForm({
               updateField('pincode', event.target.value.replace(/\D/g, '').slice(0, 6))
             }
             onBlur={() => validateField('pincode')}
-            placeholder="411001"
+            placeholder="302001"
             aria-invalid={Boolean(errors.pincode)}
             aria-describedby={errors.pincode ? 'pincode_error' : 'pincode_hint'}
             className={fieldClass(Boolean(errors.pincode))}
@@ -283,7 +278,7 @@ export function PartnerProfileForm({
             </p>
           ) : (
             <p id="pincode_hint" className="mt-1 text-xs text-slate-500">
-              6-digit Indian pincode.
+              6-digit Indian pincode, e.g. 302001 for Jaipur.
             </p>
           )}
         </div>
@@ -293,7 +288,7 @@ export function PartnerProfileForm({
         <button
           type="submit"
           disabled={saving}
-          className="inline-flex items-center rounded-xl bg-indigo-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-800 focus:outline-none focus:ring-4 focus:ring-indigo-200 disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex items-center rounded-xl bg-[#F25C05] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#DC5200] focus:outline-none focus:ring-4 focus:ring-[#F25C05]/20 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {saving && (
             <span
@@ -307,7 +302,7 @@ export function PartnerProfileForm({
           type="button"
           disabled={saving}
           onClick={onCancel}
-          className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+          className="rounded-xl border border-[#EFE5DA] bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-[#FFF8F1] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 disabled:cursor-not-allowed disabled:opacity-60"
         >
           Cancel
         </button>

@@ -13,7 +13,7 @@ import secrets
 from pathlib import Path
 
 _BACKEND_ROOT = Path(__file__).resolve().parents[2]
-_ALLOWED_SUBDIRS = frozenset({"kyc", "profile-photos"})
+_ALLOWED_SUBDIRS = frozenset({"kyc", "profile-photos", "request-attachments"})
 _FILE_NAME_PATTERN = re.compile(r"^[a-f0-9]{32,64}\.[a-z0-9]{1,5}$")
 _EXTENSION_PATTERN = re.compile(r"^\.[a-z0-9]{1,5}$")
 

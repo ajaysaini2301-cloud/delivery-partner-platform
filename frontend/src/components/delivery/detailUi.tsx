@@ -30,7 +30,7 @@ export const TONES: Record<
       'rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-bold text-rose-700 transition hover:bg-rose-50 focus:outline-none focus:ring-2 focus:ring-rose-400 disabled:cursor-not-allowed disabled:opacity-60',
     input:
       'rounded-xl border border-orange-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#F25C05] focus:ring-4 focus:ring-[#F25C05]/15',
-    card: 'rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_10px_rgba(15,23,42,0.04)]',
+    card: 'rounded-2xl border border-[#F1E8DF] bg-white p-5 shadow-[0_4px_20px_rgba(120,72,30,0.05)]',
     link: 'text-sm font-bold text-[#C2410C] hover:underline',
     eyebrow: 'text-xs font-bold uppercase tracking-[0.12em] text-[#F25C05]',
     iconChip: 'bg-[#FFF1E4] text-[#F25C05]',
@@ -41,20 +41,20 @@ export const TONES: Record<
   },
   partner: {
     primary:
-      'rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-800 focus:outline-none focus:ring-4 focus:ring-indigo-200 disabled:cursor-not-allowed disabled:opacity-60',
+      'rounded-xl bg-[#F25C05] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#DC5200] focus:outline-none focus:ring-4 focus:ring-[#F25C05]/20 disabled:cursor-not-allowed disabled:opacity-60',
     secondary:
-      'rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-60',
+      'rounded-xl border border-[#EFE5DA] bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-[#FFF8F1] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 disabled:cursor-not-allowed disabled:opacity-60',
     danger:
       'rounded-xl border border-rose-300 bg-white px-4 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-50 focus:outline-none focus:ring-2 focus:ring-rose-400 disabled:cursor-not-allowed disabled:opacity-60',
     input:
-      'rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200',
-    card: 'rounded-2xl border border-slate-200 bg-white p-5 shadow-sm',
-    link: 'text-sm font-semibold text-indigo-700 hover:underline',
-    eyebrow: 'text-xs font-medium text-slate-500',
-    iconChip: 'bg-indigo-50 text-indigo-700',
-    softPanel: 'border-slate-200 bg-slate-50',
-    notice: 'rounded-xl bg-sky-50 px-4 py-3 text-sm text-sky-800',
-    checkbox: 'accent-indigo-700',
+      'rounded-xl border border-[#EFE5DA] bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#F25C05] focus:ring-4 focus:ring-[#F25C05]/15',
+    card: 'rounded-2xl border border-[#F1E8DF] bg-white p-5 shadow-[0_4px_20px_rgba(120,72,30,0.05)]',
+    link: 'text-sm font-semibold text-[#C2410C] hover:underline',
+    eyebrow: 'text-xs font-semibold uppercase tracking-wide text-[#F25C05]',
+    iconChip: 'bg-[#FFF1E4] text-[#C2410C]',
+    softPanel: 'border-[#F1E8DF] bg-[#FAF7F3]',
+    notice: 'rounded-xl border border-orange-200 bg-[#FFF8F1] px-4 py-3 text-sm text-[#9A3412]',
+    checkbox: 'accent-[#F25C05]',
     heading: 'font-semibold text-slate-900',
   },
 }
@@ -169,7 +169,7 @@ export function UpdatedIndicator({
         type="button"
         disabled={refreshing}
         onClick={onRefresh}
-        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400 disabled:cursor-not-allowed disabled:opacity-60"
+        className="rounded-lg border border-[#EFE5DA] bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-[#FFF8F1] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 disabled:cursor-not-allowed disabled:opacity-60"
       >
         {refreshing ? 'Refreshing…' : 'Refresh'}
       </button>

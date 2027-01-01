@@ -488,6 +488,17 @@ def review_transition(
                    WHERE user_id = %s""",
                 (target_status, approval_status, partner_profile_id),
             )
+            service_review = None
+            if target_status == "approved":
+                from app.services import catalog_service
+
+                # Combined approval: KYC and the partner's pending service are approved together.
+                service_review = catalog_service.approve_pending_service_in_tx(
+                    conn,
+                    reviewer_user_id,
+                    partner_profile_id,
+                    reason=clean_reason,
+                )
             return {
                 "id": review[0],
                 "partner_profile_id": partner_profile_id,
@@ -497,4 +508,5 @@ def review_transition(
                 "reason": clean_reason,
                 "required_document_types": clean_required_docs,
                 "created_at": _iso(review[1]),
+                "service_review": service_review,
             }

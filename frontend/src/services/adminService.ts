@@ -6,6 +6,7 @@ import type {
   AdminApplicationDetailResponse,
   AdminApplicationListResponse,
   AdminApplicationSummaryResponse,
+  AdminDashboardStats,
   AdminReviewPayload,
   AdminReviewResponse,
 } from '../types/admin'
@@ -39,6 +40,10 @@ async function throwParsedBlobError(failure: unknown): Promise<never> {
 }
 
 export const adminService = {
+  getDashboard() {
+    return api.get<AdminDashboardStats>('/api/admin/dashboard').then(({ data }) => data)
+  },
+
   listServices(status: string, query: string, offset = 0, limit = 20) {
     return api
       .get<{ items: AdminServiceItem[]; total: number; limit: number; offset: number }>('/api/admin/services', {

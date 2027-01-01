@@ -12,8 +12,8 @@ function NotificationNavLink({ to }: { to: string }) {
   return (
     <NavLink to={to} end
       className={({ isActive }) =>
-        `shrink-0 rounded-xl px-3.5 py-2 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
-          isActive ? 'bg-indigo-50 text-indigo-800' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}>
+        `shrink-0 rounded-xl px-3.5 py-2 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 ${
+          isActive ? 'bg-[#FFF1E4] text-[#C2410C]' : 'text-slate-600 hover:bg-[#FFF8F1] hover:text-slate-900'}`}>
       Notifications
       {unread > 0 && (
         <span className="ml-1.5 rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white" aria-label={`${unread} unread`}>

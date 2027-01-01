@@ -8,10 +8,13 @@ import ChatPanel from '../../components/delivery/ChatPanel'
 import { Card, Countdown, Field, TONES, UpdatedIndicator } from '../../components/delivery/detailUi'
 import type { DetailTone } from '../../components/delivery/detailUi'
 import DeliveryStatusBadge from '../../components/delivery/DeliveryStatusBadge'
+import { PartnerProfileCard } from '../../components/delivery/PartnerPublicProfile'
 import QuoteRequestDetail from '../../components/delivery/QuoteRequestDetail'
+import RequestAttachmentGallery from '../../components/delivery/RequestAttachmentGallery'
 import { ReportProblemPanel, ReviewPanel } from '../../components/delivery/RequestFeedback'
 import ResponsesPanel from '../../components/delivery/ResponsesPanel'
 import SendToPartners from '../../components/delivery/SendToPartners'
+import ServicePartnerPicker from '../../components/delivery/ServicePartnerPicker'
 import DeliveryMap from '../../components/maps/DeliveryMap'
 import { ErrorCard, LoadingCard } from '../../components/partner/Feedback'
 import { usePolling } from '../../hooks/usePolling'
@@ -102,7 +105,7 @@ function PriceActions({ delivery, run, busy, tone }: ActionsProps) {
         )}
       </div>
       {delivery.price_history.length > 0 && (
-        <ol className="mt-4 space-y-1 border-t border-slate-100 pt-3 text-xs text-slate-600">
+        <ol className="mt-4 space-y-1 border-t border-[#F3ECE5] pt-3 text-xs text-slate-600">
           {delivery.price_history.map((item) => (
             <li key={item.id}>
               {item.proposer_role === delivery.viewer_role ? 'You' : 'Other party'} proposed{' '}
@@ -186,7 +189,7 @@ function ExecutionActions({ delivery, run, busy, tone }: ActionsProps) {
         </form>
         {can('report_failure') && (
           <form
-            className="mt-5 flex flex-wrap items-end gap-2 border-t border-slate-100 pt-4"
+            className="mt-5 flex flex-wrap items-end gap-2 border-t border-[#F3ECE5] pt-4"
             onSubmit={(event) => {
               event.preventDefault()
               void run(async () => {
@@ -243,7 +246,7 @@ function DeliveryLocationsCard({
             <p className="text-xs font-bold uppercase tracking-wide text-[#C2410C]">Pickup</p>
             <p className="mt-0.5 break-words text-slate-800">{delivery.pickup_address}</p>
           </div>
-          <div className="rounded-xl bg-slate-100 px-3.5 py-3">
+          <div className="rounded-xl bg-[#FAF7F3] px-3.5 py-3">
             <p className="text-xs font-bold uppercase tracking-wide text-slate-600">Drop-off</p>
             <p className="mt-0.5 break-words text-slate-800">{delivery.drop_address}</p>
           </div>
@@ -256,7 +259,7 @@ function DeliveryLocationsCard({
             className="h-72 sm:h-80"
           />
         ) : (
-          <p className="rounded-xl border border-dashed border-slate-300 bg-[#F9FAFB] px-4 py-4 text-sm leading-6 text-slate-600">
+          <p className="rounded-xl border border-dashed border-[#EFE5DA] bg-[#FAF7F3] px-4 py-4 text-sm leading-6 text-slate-600">
             Map coordinates are not available for this delivery. Use the addresses above to coordinate
             pickup and drop-off.
           </p>
@@ -269,7 +272,7 @@ function DeliveryLocationsCard({
                 href={googleMapsDirectionsUrl(pickup.latitude, pickup.longitude)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-xl bg-[#F97316] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#EA580C] focus:outline-none focus:ring-4 focus:ring-orange-200"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#F25C05] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#DC5200] focus:outline-none focus:ring-4 focus:ring-[#F25C05]/20"
               >
                 Navigate to pickup
                 <span aria-hidden="true">↗</span>
@@ -280,7 +283,7 @@ function DeliveryLocationsCard({
                 href={googleMapsDirectionsUrl(drop.latitude, drop.longitude)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-xl border border-[#F97316] bg-white px-4 py-2.5 text-sm font-semibold text-[#C2410C] hover:bg-[#FFF7ED] focus:outline-none focus:ring-4 focus:ring-orange-200"
+                className="inline-flex items-center gap-2 rounded-xl border border-orange-200 bg-white px-4 py-2.5 text-sm font-semibold text-[#C2410C] hover:bg-[#FFF8F1] focus:outline-none focus:ring-4 focus:ring-[#F25C05]/20"
               >
                 Navigate to drop-off
                 <span aria-hidden="true">↗</span>
@@ -465,6 +468,7 @@ function DeliveryDetailPage() {
           </div>
           <DeliveryStatusBadge status={data.status} />
         </div>
+        <RequestAttachmentGallery requestId={data.id} attachments={data.attachments ?? []} />
         <dl className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Field label="Pickup" value={data.pickup_address} />
           <Field label="Drop-off" value={data.drop_address} />
@@ -518,19 +522,49 @@ function DeliveryDetailPage() {
         </p>
       )}
 
-      {isCustomer && (
-        <ResponsesPanel
-          delivery={data}
+      {isCustomer && data.counterpart && (
+        <PartnerProfileCard
+          partnerId={data.counterpart.id}
+          name={data.counterpart.name}
+          card={data.partner_service ?? null}
           tone={tone}
-          busy={busy}
-          activeThread={preSelectionThread}
-          onSelect={(offer) =>
-            void run(() => customerService.selectPartner(deliveryId, offer.id), `${offer.partner_name} confirmed. Agree on the price next.`)
-          }
-          onMessage={(partnerId) => setChosenThread(partnerId)}
         />
       )}
-      {isCustomer && data.status === 'open' && <SendToPartners delivery={data} tone={tone} onSent={reload} />}
+
+      {isCustomer && data.service_key ? (
+        data.status === 'open' && (
+          <ServicePartnerPicker
+            delivery={data}
+            tone={tone}
+            busy={busy}
+            onSelect={(partner) =>
+              run(
+                () => customerService.selectServicePartner(deliveryId, partner.partner_id),
+                `Request sent to ${partner.display_name}. Waiting for their reply.`,
+              )
+            }
+          />
+        )
+      ) : (
+        <>
+          {isCustomer && (
+            <ResponsesPanel
+              delivery={data}
+              tone={tone}
+              busy={busy}
+              activeThread={preSelectionThread}
+              onSelect={(offer) =>
+                void run(() => customerService.selectPartner(deliveryId, offer.id), `${offer.partner_name} confirmed. Agree on the price next.`)
+              }
+              onRemove={(offer) =>
+                void run(() => customerService.removeOffer(deliveryId, offer.id), `${offer.partner_name} removed from this request.`)
+              }
+              onMessage={(partnerId) => setChosenThread(partnerId)}
+            />
+          )}
+          {isCustomer && data.status === 'open' && <SendToPartners delivery={data} tone={tone} onSent={reload} />}
+        </>
+      )}
 
       <PriceActions {...actionProps} />
       <ExecutionActions {...actionProps} />
@@ -539,7 +573,7 @@ function DeliveryDetailPage() {
 
       {showMoreOptions && (
         <details className={ui.card}>
-          <summary className="cursor-pointer list-none rounded-lg text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <summary className="cursor-pointer list-none rounded-lg text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30">
             More options <span aria-hidden="true">▾</span>
           </summary>
           <div className="mt-4 space-y-5">

@@ -10,7 +10,7 @@ from argon2 import PasswordHasher
 from argon2.exceptions import VerificationError, VerifyMismatchError
 from psycopg2.errors import UniqueViolation
 
-from app.services import login_throttle, partner_kyc_service
+from app.services import catalog_service, login_throttle, partner_kyc_service
 from app.services.auth_service import normalize_email, normalize_mobile
 from app.services.authorization import (
     AdminContext,
@@ -264,9 +264,11 @@ def list_partner_applications(status=None, search=None, limit=None, offset=None)
         rows = conn.execute(
             f"""SELECT p.user_id, u.full_name, u.email, u.mobile, p.city, p.state,
                        p.kyc_status, p.approval_status, p.submitted_at, p.updated_at,
-                       (p.profile_photo_storage_key IS NOT NULL) AS has_profile_photo
+                       (p.profile_photo_storage_key IS NOT NULL) AS has_profile_photo,
+                       ps.approval_status AS service_approval_status
                 FROM partner_profiles p
                 JOIN users u ON u.id = p.user_id
+                LEFT JOIN partner_services ps ON ps.partner_id = p.user_id
                 WHERE {where_sql}
                 ORDER BY p.submitted_at DESC NULLS LAST, p.updated_at DESC, p.user_id DESC
                 LIMIT %s OFFSET %s""",
@@ -286,6 +288,7 @@ def list_partner_applications(status=None, search=None, limit=None, offset=None)
             "submitted_at": _iso(row[8]),
             "updated_at": _iso(row[9]),
             "has_profile_photo": bool(row[10]),
+            "service_approval_status": row[11],
         }
         for row in rows
     ]
@@ -378,6 +381,7 @@ def get_partner_application_detail(user_id: int) -> dict:
                ORDER BY r.created_at DESC, r.id DESC""",
             (user_id,),
         ).fetchall()
+        service = catalog_service.service_for_partner(conn, user_id)
 
     kyc_status = profile_row[14]
     if kyc_status == "submitted":
@@ -439,6 +443,7 @@ def get_partner_application_detail(user_id: int) -> dict:
             "supported_document_types": list(SUPPORTED_DOCUMENT_TYPES),
             "documents": documents,
         },
+        "service": service,
         "reviews": reviews,
         "allowed_review_targets": allowed_targets,
         "created_at": _iso(profile_row[17]),
@@ -514,4 +519,78 @@ def review_partner_application(admin_user_id: int, partner_user_id: int, payload
     return {
         "review": review,
         "application": get_partner_application_detail(partner_user_id),
+    }
+
+
+def get_dashboard_stats() -> dict:
+    """Read-only platform overview for the Admin dashboard (counts plus short recent lists)."""
+    with get_db_connection() as conn:
+        one = lambda sql: int(conn.execute(sql).fetchone()[0])  # noqa: E731
+        customers = one("SELECT COUNT(*) FROM user_roles WHERE role = 'customer'")
+        partners = one("SELECT COUNT(*) FROM partner_profiles")
+        approved_partners = one("SELECT COUNT(*) FROM partner_profiles WHERE approval_status = 'approved'")
+        online_partners = one(
+            """SELECT COUNT(*) FROM partner_availability a
+               JOIN partner_profiles p ON p.user_id = a.user_id AND p.approval_status = 'approved'
+               WHERE a.status = 'online'"""
+        )
+        kyc_waiting = one("SELECT COUNT(*) FROM partner_profiles WHERE kyc_status IN ('submitted', 'under_review')")
+        services_pending = one("SELECT COUNT(*) FROM partner_services WHERE approval_status = 'pending'")
+        services_approved = one("SELECT COUNT(*) FROM partner_services WHERE approval_status = 'approved'")
+        reports_open = one("SELECT COUNT(*) FROM problem_reports WHERE status = 'open'")
+
+        request_counts = {
+            status: int(count)
+            for status, count in conn.execute(
+                "SELECT status, COUNT(*) FROM delivery_requests GROUP BY status"
+            ).fetchall()
+        }
+        daily = {
+            day.isoformat(): int(count)
+            for day, count in conn.execute(
+                """SELECT (created_at AT TIME ZONE 'Asia/Kolkata')::date AS day, COUNT(*)
+                   FROM delivery_requests
+                   WHERE created_at >= NOW() - INTERVAL '7 days'
+                   GROUP BY day"""
+            ).fetchall()
+        }
+        today = datetime.now(timezone(timedelta(hours=5, minutes=30))).date()
+        requests_last_7_days = []
+        for offset in range(6, -1, -1):
+            day = (today - timedelta(days=offset)).isoformat()
+            requests_last_7_days.append({"date": day, "count": daily.get(day, 0)})
+
+        recent_applications = [
+            {"user_id": uid, "full_name": name, "kyc_status": status, "submitted_at": _iso(submitted)}
+            for uid, name, status, submitted in conn.execute(
+                """SELECT p.user_id, u.full_name, p.kyc_status, p.submitted_at
+                   FROM partner_profiles p JOIN users u ON u.id = p.user_id
+                   WHERE p.kyc_status IN ('submitted', 'under_review')
+                   ORDER BY p.submitted_at ASC NULLS LAST LIMIT 5"""
+            ).fetchall()
+        ]
+        recent_services = [
+            {"id": sid, "service_name": name, "partner_name": pname, "service_mode": mode,
+             "submitted_at": _iso(submitted)}
+            for sid, name, pname, mode, submitted in conn.execute(
+                """SELECT s.id, s.service_name, u.full_name, s.service_mode, s.submitted_at
+                   FROM partner_services s JOIN users u ON u.id = s.partner_id
+                   WHERE s.approval_status = 'pending'
+                   ORDER BY s.submitted_at ASC LIMIT 5"""
+            ).fetchall()
+        ]
+
+    total_requests = sum(request_counts.values())
+    return {
+        "users": {"customers": customers, "partners": partners, "approved_partners": approved_partners,
+                  "online_partners": online_partners},
+        "queues": {"kyc_waiting": kyc_waiting, "services_pending": services_pending, "reports_open": reports_open,
+                   "services_approved": services_approved},
+        "requests": {
+            "total": total_requests,
+            "by_status": request_counts,
+            "last_7_days": requests_last_7_days,
+        },
+        "recent_applications": recent_applications,
+        "recent_services": recent_services,
     }

@@ -68,9 +68,12 @@ def service_partner(app, connection, admin, suffix, *, approve=True, kyc="approv
     insert_profile(connection, account.user_id, approval=kyc)
     saved = with_session(app, account.token).put("/api/partner/service", json=service_body(**overrides))
     assert saved.status_code == 200, saved.get_json()
-    if approve:
+    # Service approval requires KYC approval; pending-KYC fixtures intentionally keep it pending.
+    if approve and kyc == "approved":
         service_id = saved.get_json()["service"]["id"]
         assert admin.post(f"/api/admin/services/{service_id}/review", json={"action": "approve"}).status_code == 200
+        # Only Online + Available Partners can receive or accept requests.
+        go_online(app, account)
     return account
 
 
@@ -137,7 +140,21 @@ def test_partner_owns_one_service_with_review_rules(env, test_db_connection):
     # Fixing the description re-submits it for review (D4).
     resubmitted = client.put("/api/partner/service", json=service_body(description=better)).get_json()
     assert resubmitted["service"]["approval_status"] == "pending"
-    approved = admin.post(f"/api/admin/services/{service['id']}/review", json={"action": "approve"}).get_json()
+    # Service approval is blocked until KYC is approved.
+    blocked = admin.post(f"/api/admin/services/{service['id']}/review", json={"action": "approve"})
+    assert blocked.status_code == 409 and blocked.get_json() == {"error": "kyc_approval_required"}
+    assert admin.get(f"/api/admin/services/{service['id']}").get_json()["allowed_actions"] == ["reject"]
+    assert admin.post(
+        f"/api/admin/partner-applications/{partner.user_id}/review",
+        json={"target_status": "under_review"},
+    ).status_code == 200
+    combined = admin.post(
+        f"/api/admin/partner-applications/{partner.user_id}/review",
+        json={"target_status": "approved"},
+    )
+    assert combined.status_code == 200, combined.get_json()
+    assert combined.get_json()["application"]["service"]["approval_status"] == "approved"
+    approved = admin.get(f"/api/admin/services/{service['id']}").get_json()
     assert approved["approval_status"] == "approved"
     assert [h["to_status"] for h in approved["history"]] == ["approved", "rejected"]
 
@@ -163,6 +180,85 @@ def test_partner_owns_one_service_with_review_rules(env, test_db_connection):
         assert cursor.fetchone()[0] >= 4
 
 
+def test_combined_kyc_and_service_approval_flow(env, test_db_connection):
+    admin = admin_client(env, test_db_connection, "comb-admin")
+    partner = create_account(test_db_connection, "comb-partner", roles=("partner",), active_role=None)
+    insert_profile(test_db_connection, partner.user_id, approval="pending")
+    with test_db_connection.cursor() as cursor:
+        cursor.execute(
+            "UPDATE partner_profiles SET kyc_status = 'draft', submitted_at = NULL WHERE user_id = %s",
+            (partner.user_id,),
+        )
+    client = with_session(env, partner.token)
+    draft_state = client.get("/api/partner/service").get_json()
+    assert draft_state["service"] is None and draft_state["kyc_status"] == "draft"
+    before_submit = client.put("/api/partner/service", json=service_body())
+    assert before_submit.status_code == 409
+    assert before_submit.get_json() == {"error": "kyc_submission_required"}
+
+    with test_db_connection.cursor() as cursor:
+        cursor.execute(
+            """UPDATE partner_profiles
+               SET kyc_status = 'submitted', submitted_at = NOW()
+               WHERE user_id = %s""",
+            (partner.user_id,),
+        )
+    created = client.put("/api/partner/service", json=service_body())
+    assert created.status_code == 200, created.get_json()
+    service_id = created.get_json()["service"]["id"]
+    assert created.get_json()["service"]["approval_status"] == "pending"
+    assert created.get_json()["kyc_status"] == "submitted"
+
+    detail = admin.get(f"/api/admin/partner-applications/{partner.user_id}").get_json()["application"]
+    assert detail["service"]["id"] == service_id
+    assert detail["service"]["service_name"] == "Electrician"
+    assert detail["service"]["approval_status"] == "pending"
+    assert detail["service"]["allowed_actions"] == ["reject"]
+
+    assert admin.post(
+        f"/api/admin/partner-applications/{partner.user_id}/review",
+        json={"target_status": "under_review"},
+    ).status_code == 200
+    approved = admin.post(
+        f"/api/admin/partner-applications/{partner.user_id}/review",
+        json={"target_status": "approved", "reason": "  KYC and service verified  "},
+    )
+    assert approved.status_code == 200, approved.get_json()
+    approved_body = approved.get_json()
+    assert approved_body["review"]["service_review"]["to_status"] == "approved"
+    assert approved_body["application"]["kyc"]["status"] == "approved"
+    assert approved_body["application"]["service"]["approval_status"] == "approved"
+    assert approved_body["application"]["service"]["review_reason"] == "KYC and service verified"
+
+    # After combined approval the partner can keep updating the service; reviewed edits
+    # need re-approval, which is now allowed because KYC is approved.
+    kept = client.put(
+        "/api/partner/service",
+        json=service_body(price_amount="450", service_radius_km=20),
+    ).get_json()
+    assert kept["service"]["approval_status"] == "approved"
+    changed = client.put(
+        "/api/partner/service",
+        json=service_body(service_name="Electrician Pro", price_amount="450", service_radius_km=20),
+    ).get_json()
+    assert changed["service"]["approval_status"] == "pending"
+    reapproved = admin.post(f"/api/admin/services/{service_id}/review", json={"action": "approve"})
+    assert reapproved.status_code == 200 and reapproved.get_json()["approval_status"] == "approved"
+    with test_db_connection.cursor() as cursor:
+        cursor.execute(
+            """SELECT COUNT(*) FROM partner_service_reviews
+               WHERE partner_service_id = %s AND to_status = 'approved'""",
+            (service_id,),
+        )
+        assert cursor.fetchone()[0] == 2
+        cursor.execute(
+            """SELECT COUNT(*) FROM notifications
+               WHERE user_id = %s AND event_type = 'service_approved'""",
+            (partner.user_id,),
+        )
+        assert cursor.fetchone()[0] == 2
+
+
 def test_matching_uses_approved_relevant_services_in_area(env, test_db_connection):
     admin = admin_client(env, test_db_connection, "pm-admin")
     good = service_partner(env, test_db_connection, admin, "pm-good")
@@ -185,7 +281,21 @@ def test_matching_uses_approved_relevant_services_in_area(env, test_db_connectio
     card = matches["partners"][0]
     assert card["service_name"] == "Electrician" and {"fan", "fans"} & set(card["matched_words"])
     assert card["experience_years"] == 6 and card["kyc_verified"] is True and card["price_amount"] == "300.00"
+    assert card["has_profile_photo"] is False
     assert "latitude" not in card and "email" not in card and card["offer_status"] is None
+
+    with test_db_connection.cursor() as cursor:
+        cursor.execute(
+            """UPDATE partner_profiles
+               SET profile_photo_storage_key = 'profile-photos/public-card.png',
+                   profile_photo_mime_type = 'image/png',
+                   profile_photo_size_bytes = 1,
+                   profile_photo_updated_at = NOW()
+               WHERE user_id = %s""",
+            (good.user_id,),
+        )
+    with_photo = cust_client.get(f"/api/customer/requests/{created['id']}/matches").get_json()
+    assert with_photo["partners"][0]["has_profile_photo"] is True
 
     unrelated = create_work(env, cust, title="Need a birthday cake baked",
                             details="Chocolate cake for twenty people delivered at home.")
@@ -278,6 +388,135 @@ def test_multiple_partners_accept_then_customer_confirms_one(env, test_db_connec
                                 json={"reason": "Partner unavailable"}).get_json()
     assert reopened["status"] == "open"
     assert {o["partner_id"]: o["status"] for o in reopened["offers"]}[a.user_id] == "interested"
+
+
+def test_customer_can_confirm_or_remove_pending_offers(env, test_db_connection):
+    admin = admin_client(env, test_db_connection, "cp-admin")
+    partners = [service_partner(env, test_db_connection, admin, f"cp-{i}") for i in range(3)]
+    cust = customer(test_db_connection, "cp-cust")
+    cust_client = with_session(env, cust.token)
+    request_id = create_work(env, cust)["id"]
+    sent = cust_client.post(f"/api/customer/requests/{request_id}/send",
+                            json={"mode": "multiple", "partner_ids": [p.user_id for p in partners]})
+    assert sent.status_code == 200
+    offer_ids = {p.user_id: offer_for(env, p, request_id)["offer_id"] for p in partners}
+
+    pending = cust_client.get(f"/api/deliveries/{request_id}").get_json()
+    assert "select_partner" in pending["allowed_actions"]
+    assert pending["send_limits"] == {"mode": "multiple", "live": 3, "max": 5, "remaining": 2}
+
+    removed = cust_client.post(
+        f"/api/customer/requests/{request_id}/offers/{offer_ids[partners[1].user_id]}/remove"
+    )
+    assert removed.status_code == 200
+    after_remove = removed.get_json()
+    assert {o["partner_id"]: o["status"] for o in after_remove["offers"]}[partners[1].user_id] == "declined"
+    assert after_remove["send_limits"]["live"] == 2
+    again = cust_client.post(
+        f"/api/customer/requests/{request_id}/offers/{offer_ids[partners[1].user_id]}/remove"
+    )
+    assert again.status_code == 409 and again.get_json() == {"error": "offer_not_available"}
+
+    # Confirming a Partner who has not replied reserves the request for them.
+    chosen = cust_client.post(f"/api/customer/requests/{request_id}/select",
+                              json={"offer_id": offer_ids[partners[0].user_id]})
+    assert chosen.status_code == 200
+    chosen_detail = chosen.get_json()
+    assert chosen_detail["status"] == "reserved" and chosen_detail["counterpart"]["id"] == partners[0].user_id
+    partner_view = with_session(env, partners[0].token).get(
+        f"/api/partner/offers/{offer_ids[partners[0].user_id]}"
+    ).get_json()
+    assert partner_view["is_connected"] is True
+
+    proposed = with_session(env, partners[0].token).post(
+        f"/api/deliveries/{request_id}/agreement",
+        json={"price": "1400", "scope": "Install three ceiling fans"},
+    ).get_json()
+    version = proposed["agreement"]["pending"]["version"]
+    confirmed = cust_client.post(f"/api/deliveries/{request_id}/agreement/accept", json={"version": version})
+    assert confirmed.get_json()["status"] == "confirmed"
+
+    # Removing a pending invitation in single mode frees the slot to invite another Partner.
+    second_request = create_work(env, cust)["id"]
+    assert cust_client.post(f"/api/customer/requests/{second_request}/send",
+                            json={"mode": "single", "partner_ids": [partners[2].user_id]}).status_code == 200
+    second_offer = offer_for(env, partners[2], second_request)["offer_id"]
+    assert cust_client.post(
+        f"/api/customer/requests/{second_request}/offers/{second_offer}/remove"
+    ).status_code == 200
+    resent = cust_client.post(f"/api/customer/requests/{second_request}/send",
+                             json={"mode": "single", "partner_ids": [partners[1].user_id]})
+    assert resent.status_code == 200 and resent.get_json()["offers_sent"] == 1
+
+
+def test_partner_conversations_inbox_is_private_and_keeps_completed_chat(env, test_db_connection):
+    admin = admin_client(env, test_db_connection, "cv-admin")
+    p1 = service_partner(env, test_db_connection, admin, "cv-1")
+    p2 = service_partner(env, test_db_connection, admin, "cv-2")
+    c1, c2 = customer(test_db_connection, "cv-c1"), customer(test_db_connection, "cv-c2")
+    c1_client, c2_client = with_session(env, c1.token), with_session(env, c2.token)
+    p1_client, p2_client = with_session(env, p1.token), with_session(env, p2.token)
+
+    shared_request = create_work(env, c1, title="Fix ceiling fans")["id"]
+    assert c1_client.post(f"/api/customer/requests/{shared_request}/send",
+                          json={"mode": "multiple", "partner_ids": [p1.user_id, p2.user_id]}).status_code == 200
+    o1, o2 = offer_for(env, p1, shared_request)["offer_id"], offer_for(env, p2, shared_request)["offer_id"]
+    assert p1_client.post(f"/api/partner/offers/{o1}/accept", json={}).get_json()["offer_status"] == "interested"
+    assert p2_client.post(f"/api/partner/offers/{o2}/accept", json={}).get_json()["offer_status"] == "interested"
+    assert p1_client.post(f"/api/deliveries/{shared_request}/messages",
+                          json={"body": "P1 can visit today"}).status_code == 201
+    assert p2_client.post(f"/api/deliveries/{shared_request}/messages",
+                          json={"body": "P2 can visit tomorrow"}).status_code == 201
+    assert c1_client.post(f"/api/deliveries/{shared_request}/messages",
+                          json={"body": "P1, bring a ladder", "partner_id": p1.user_id}).status_code == 201
+
+    p1_inbox = p1_client.get("/api/partner/conversations").get_json()["items"]
+    assert len(p1_inbox) == 1
+    assert p1_inbox[0]["request_id"] == shared_request and p1_inbox[0]["customer_id"] == c1.user_id
+    assert p1_inbox[0]["customer_name"] == "Cat cv-c1" and p1_inbox[0]["title"] == "Fix ceiling fans"
+    assert p1_inbox[0]["status"] == "open" and p1_inbox[0]["can_send"] is True
+    assert p1_inbox[0]["has_job_access"] is False
+    assert p1_inbox[0]["last_message"] == "P1, bring a ladder" and p1_inbox[0]["last_message_mine"] is False
+    p2_inbox = p2_client.get("/api/partner/conversations").get_json()["items"]
+    assert [item["request_id"] for item in p2_inbox] == [shared_request]
+    assert p2_inbox[0]["last_message"] == "P2 can visit tomorrow" and p2_inbox[0]["last_message_mine"] is True
+
+    # Another Customer's request is visible only to their own Partner thread.
+    other_request = create_work(env, c2, title="Repair wiring")["id"]
+    assert c2_client.post(f"/api/customer/requests/{other_request}/send",
+                          json={"mode": "single", "partner_ids": [p2.user_id]}).status_code == 200
+    other_offer = offer_for(env, p2, other_request)["offer_id"]
+    accepted = p2_client.post(f"/api/partner/offers/{other_offer}/accept", json={"amount": "1800"})
+    assert accepted.get_json()["status"] == "reserved"
+    assert c2_client.post(f"/api/deliveries/{other_request}/messages",
+                          json={"body": "Please bring a tester"}).status_code == 201
+    other_history = p2_client.get(f"/api/deliveries/{other_request}/messages").get_json()
+    assert other_history["messages"][-1]["body"] == "Please bring a tester"
+    p2_items = p2_client.get("/api/partner/conversations").get_json()["items"]
+    assert [item["request_id"] for item in p2_items] == [other_request, shared_request]
+    assert p1_client.get("/api/partner/conversations").get_json()["items"] == p1_inbox
+    assert p1_client.get(f"/api/deliveries/{other_request}/messages").status_code == 404
+    assert c2_client.get("/api/partner/conversations").status_code == 403
+
+    # Completed jobs keep their chat log available read-only.
+    version = c2_client.get(f"/api/deliveries/{other_request}").get_json()["agreement"]["pending"]["version"]
+    assert c2_client.post(f"/api/deliveries/{other_request}/agreement/accept",
+                          json={"version": version}).get_json()["status"] == "confirmed"
+    assert p2_client.post(f"/api/partner/deliveries/{other_request}/start").status_code == 200
+    assert p2_client.post(f"/api/partner/deliveries/{other_request}/submit-completion",
+                          json={"note": "Fixed"}).status_code == 200
+    assert c2_client.post(f"/api/customer/requests/{other_request}/confirm-completion").get_json()["status"] == "completed"
+
+    completed_inbox = p2_client.get("/api/partner/conversations").get_json()["items"]
+    assert len(completed_inbox) == 2
+    assert completed_inbox[0]["request_id"] == other_request
+    assert completed_inbox[0]["status"] == "completed" and completed_inbox[0]["can_send"] is False
+    assert completed_inbox[0]["has_job_access"] is True
+    assert completed_inbox[0]["last_message"] == "Please bring a tester"
+    history = p2_client.get(f"/api/deliveries/{other_request}/messages").get_json()
+    assert history["can_send"] is False and [m["body"] for m in history["messages"]] == ["Please bring a tester"]
+    assert p2_client.post(f"/api/deliveries/{other_request}/messages",
+                          json={"body": "Still there?"}).get_json() == {"error": "chat_not_available"}
 
 
 def test_pickup_drop_multiple_send_and_busy_rules(env, test_db_connection):

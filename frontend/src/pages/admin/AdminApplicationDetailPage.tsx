@@ -14,6 +14,10 @@ import type {
 } from '../../types/admin'
 import { adminErrorMessage } from '../../utils/adminPresentation'
 import {
+  SERVICE_STATUS_LABELS,
+  describePrice,
+} from '../../utils/deliveryPresentation'
+import {
   DOCUMENT_TYPE_LABELS,
   GENDER_LABELS,
   KYC_STATUS_LABELS,
@@ -146,7 +150,7 @@ function AdminApplicationDetailPage() {
     )
   }
 
-  const { account, profile, kyc, reviews } = application
+  const { account, profile, kyc, service, reviews } = application
   const contactLine = [account.email, account.mobile].filter(Boolean).join(' · ')
 
   return (
@@ -270,6 +274,135 @@ function AdminApplicationDetailPage() {
                 onSessionExpired={onSessionExpired}
               />
             </div>
+          </section>
+
+          <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-semibold text-slate-900">Partner service</h2>
+                <p className="mt-1 text-sm leading-6 text-slate-500">
+                  {service
+                    ? 'KYC and the service are reviewed together. Approving a pending application approves both.'
+                    : 'The partner has not added a service yet.'}
+                </p>
+              </div>
+              {service && (
+                <span
+                  className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                    SERVICE_STATUS_LABELS[service.approval_status]?.className ?? 'bg-slate-100 text-slate-700'
+                  }`}
+                >
+                  {SERVICE_STATUS_LABELS[service.approval_status]?.label ?? service.approval_status}
+                </span>
+              )}
+            </div>
+
+            {service ? (
+              <>
+                <div className="mt-4">
+                  <h3 className="text-base font-semibold text-slate-900">{service.service_name}</h3>
+                  <p className="mt-0.5 text-sm text-slate-500">{service.service_mode_label}</p>
+                  <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-slate-700">
+                    {service.description}
+                  </p>
+                </div>
+                <dl className="mt-4 grid gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm sm:grid-cols-2">
+                  <div>
+                    <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                      Starting price
+                    </dt>
+                    <dd className="mt-1 text-slate-900">
+                      {describePrice(service.price_amount, service.price_unit)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                      Service area
+                    </dt>
+                    <dd className="mt-1 text-slate-900">
+                      {service.base_address ?? 'Live location only'} · {service.service_radius_km} km
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                      Experience
+                    </dt>
+                    <dd className="mt-1 text-slate-900">
+                      {service.experience_years !== null
+                        ? `${service.experience_years} years (self-declared)`
+                        : 'Not stated'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                      Working hours
+                    </dt>
+                    <dd className="mt-1 text-slate-900">{service.working_hours || 'Not set'}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                      Accepting new work
+                    </dt>
+                    <dd className="mt-1 text-slate-900">
+                      {service.accepting_work ? 'Yes' : 'Paused'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                      Submitted
+                    </dt>
+                    <dd className="mt-1 text-slate-900">
+                      {formatDateTime(service.submitted_at)}
+                    </dd>
+                  </div>
+                </dl>
+                {service.review_reason && (
+                  <p className="mt-4 whitespace-pre-wrap rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">
+                    <span className="font-semibold">Service review note: </span>
+                    {service.review_reason}
+                  </p>
+                )}
+                {service.history.length > 0 && (
+                  <div className="mt-4">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      Service review history
+                    </p>
+                    <ol className="mt-2 space-y-2">
+                      {service.history.map((entry, index) => (
+                        <li
+                          key={`${entry.created_at}-${index}`}
+                          className="rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs text-slate-600"
+                        >
+                          <span className="font-semibold text-slate-800">
+                            {SERVICE_STATUS_LABELS[entry.from_status]?.label ?? entry.from_status} →{' '}
+                            {SERVICE_STATUS_LABELS[entry.to_status]?.label ?? entry.to_status}
+                          </span>{' '}
+                          · {formatDateTime(entry.created_at)}
+                          {entry.reason && (
+                            <span className="mt-1 block leading-5">{entry.reason}</span>
+                          )}
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                )}
+                <p className="mt-4 text-xs leading-5 text-slate-500">
+                  To reject, suspend or reinstate a service separately, use{' '}
+                  <Link
+                    to="/admin/services"
+                    className="font-semibold text-indigo-700 hover:underline"
+                  >
+                    Partner services
+                  </Link>
+                  .
+                </p>
+              </>
+            ) : (
+              <p className="mt-4 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-5 text-sm leading-6 text-slate-500">
+                No service has been added yet. The partner can add their service after submitting
+                KYC. You can approve KYC now; a service added later needs separate approval.
+              </p>
+            )}
           </section>
 
           <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">

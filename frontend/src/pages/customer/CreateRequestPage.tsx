@@ -12,11 +12,11 @@ import { customerService } from '../../services/deliveryService'
 import type { ServiceSearchItem } from '../../types/catalog'
 import type { CreateRequestInput, PricingMode, TimingMode } from '../../types/delivery'
 import { deliveryErrorMessage } from '../../utils/deliveryPresentation'
-import { googleMapsConfigured, googleMapsErrorMessage, reverseGeocode } from '../../utils/googleMaps'
+import { locationErrorMessage, reverseGeocode } from '../../utils/googleMaps'
 import type { Coordinates } from '../../utils/googleMaps'
 
 const inputClass =
-  'mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#F25C05] focus:ring-4 focus:ring-[#F25C05]/15'
+  'mt-1 block w-full rounded-xl border border-[#EFE5DA] bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#F25C05] focus:ring-4 focus:ring-[#F25C05]/15'
 const labelClass = 'block text-sm font-semibold text-slate-700'
 
 type Errors = Partial<Record<string, string>>
@@ -180,7 +180,7 @@ function CreateRequestPage() {
       setPickupAddress('')
       setLocationNotice({
         tone: 'error',
-        message: `Pickup pin moved, but its address could not be fetched. ${googleMapsErrorMessage(failure)}`,
+        message: `Pickup pin moved, but its address could not be fetched. ${locationErrorMessage(failure)}`,
       })
     }
   }
@@ -211,7 +211,7 @@ function CreateRequestPage() {
       setDropAddress('')
       setLocationNotice({
         tone: 'error',
-        message: `Drop-off pin moved, but its address could not be fetched. ${googleMapsErrorMessage(failure)}`,
+        message: `Drop-off pin moved, but its address could not be fetched. ${locationErrorMessage(failure)}`,
       })
     }
   }
@@ -292,7 +292,7 @@ function CreateRequestPage() {
       : null
 
   const cardClass =
-    'rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_10px_rgba(15,23,42,0.04)] sm:p-6'
+    'rounded-2xl border border-[#F1E8DF] bg-white p-5 shadow-[0_4px_20px_rgba(120,72,30,0.05)] sm:p-6'
 
   return (
     <form onSubmit={(event) => void submit(event)} noValidate className="mx-auto max-w-4xl space-y-5">
@@ -347,7 +347,7 @@ function CreateRequestPage() {
           </label>
         </div>
 
-        <div className="mt-5 border-t border-slate-100 pt-5">
+        <div className="mt-5 border-t border-[#F3ECE5] pt-5">
           <h2 className="text-sm font-extrabold text-slate-900">Pickup & drop-off</h2>
           <p className="mt-0.5 text-xs leading-5 text-slate-500">
             Search an address, use your current location, or adjust the pins on the map.
@@ -402,7 +402,7 @@ function CreateRequestPage() {
             {fieldError('pickupLocation')}
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 sm:p-5">
+          <div className="rounded-2xl border border-[#F1E8DF] bg-[#FAF7F3] p-4 sm:p-5">
             <div className="mb-3 flex items-center gap-2">
               <span
                 className="grid h-6 w-6 place-items-center rounded-full bg-slate-900 text-xs font-bold text-white"
@@ -454,9 +454,7 @@ function CreateRequestPage() {
               <div>
                 <h2 className="text-sm font-extrabold text-slate-900">Delivery route preview</h2>
                 <p className="mt-0.5 text-xs leading-5 text-slate-500">
-                  {googleMapsConfigured()
-                    ? 'Search for an address to place a pin, then drag either marker to adjust the exact point.'
-                    : 'Interactive map is unavailable because Google Maps is not configured. Enter pickup and drop-off details manually above.'}
+                  Search for an address to place a pin, then drag either marker to adjust the exact point.
                 </p>
               </div>
               <div className="flex items-center gap-3 text-xs font-medium text-slate-600">

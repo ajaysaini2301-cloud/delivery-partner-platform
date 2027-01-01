@@ -18,7 +18,10 @@ import ConfirmDialog from '../common/ConfirmDialog'
 import ChatPanel from './ChatPanel'
 import ResponsesPanel from './ResponsesPanel'
 import SendToPartners from './SendToPartners'
+import ServicePartnerPicker from './ServicePartnerPicker'
 import DeliveryStatusBadge from './DeliveryStatusBadge'
+import { PartnerProfileCard } from './PartnerPublicProfile'
+import RequestAttachmentGallery from './RequestAttachmentGallery'
 import { ReportProblemPanel, ReviewPanel } from './RequestFeedback'
 import { Card, Countdown, Field, TONES, UpdatedIndicator } from './detailUi'
 import type { DetailTone } from './detailUi'
@@ -242,6 +245,7 @@ function QuoteRequestDetail({ data, reload, lastUpdated, refreshing }: QuoteRequ
           <DeliveryStatusBadge status={data.status} />
         </div>
         <p className="mt-3 whitespace-pre-wrap text-sm text-slate-700">{data.details}</p>
+        <RequestAttachmentGallery requestId={data.id} attachments={data.attachments ?? []} />
         <dl className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Field label="Work location" value={data.work_address ?? data.work_locality} />
           {data.service_name && <Field label="Selected service" value={data.service_name} />}
@@ -285,18 +289,46 @@ function QuoteRequestDetail({ data, reload, lastUpdated, refreshing }: QuoteRequ
         </p>
       )}
 
-      {isCustomer && (
-        <ResponsesPanel
-          delivery={data}
+      {isCustomer && data.counterpart && (
+        <PartnerProfileCard
+          partnerId={data.counterpart.id}
+          name={data.counterpart.name}
+          card={data.partner_service ?? null}
           tone={tone}
-          busy={busy}
-          activeThread={activeThread}
-          onSelect={(offer) => void run(() => customerService.selectPartner(data.id, offer.id), `${offer.partner_name} confirmed. Now agree on the terms.`)}
-          onMessage={(partnerId) => setChosenThread(partnerId)}
         />
       )}
 
-      {isCustomer && data.status === 'open' && <SendToPartners delivery={data} tone={tone} onSent={reload} />}
+      {isCustomer && data.service_key ? (
+        data.status === 'open' && (
+          <ServicePartnerPicker
+            delivery={data}
+            tone={tone}
+            busy={busy}
+            onSelect={(partner) =>
+              run(
+                () => customerService.selectServicePartner(data.id, partner.partner_id),
+                `Request sent to ${partner.display_name}. Waiting for their reply.`,
+              )
+            }
+          />
+        )
+      ) : (
+        <>
+          {isCustomer && (
+            <ResponsesPanel
+              delivery={data}
+              tone={tone}
+              busy={busy}
+              activeThread={activeThread}
+              onSelect={(offer) => void run(() => customerService.selectPartner(data.id, offer.id), `${offer.partner_name} confirmed. Now agree on the terms.`)}
+              onRemove={(offer) => void run(() => customerService.removeOffer(data.id, offer.id), `${offer.partner_name} removed from this request.`)}
+              onMessage={(partnerId) => setChosenThread(partnerId)}
+            />
+          )}
+
+          {isCustomer && data.status === 'open' && <SendToPartners delivery={data} tone={tone} onSent={reload} />}
+        </>
+      )}
 
       {agreement && (
         <Card tone={tone} title={current ? 'Agreement' : 'Agree on the terms'}>
@@ -392,7 +424,7 @@ function QuoteRequestDetail({ data, reload, lastUpdated, refreshing }: QuoteRequ
           )}
           {can('submit_completion') && (
             <form
-              className="mt-5 space-y-2 border-t border-slate-100 pt-4"
+              className="mt-5 space-y-2 border-t border-[#F3ECE5] pt-4"
               onSubmit={(event) => {
                 event.preventDefault()
                 void run(() => partnerJobService.submitCompletion(data.id, completionNote.trim()), 'Marked complete. Waiting for the customer to confirm.')
@@ -412,14 +444,14 @@ function QuoteRequestDetail({ data, reload, lastUpdated, refreshing }: QuoteRequ
 
       {data.status === 'completion_submitted' && (
         <Card tone={tone} title={isCustomer ? 'Confirm the work is complete' : 'Waiting for customer confirmation'}>
-          {data.completion_note && <p className="mb-3 whitespace-pre-wrap rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-700">“{data.completion_note}”</p>}
+          {data.completion_note && <p className="mb-3 whitespace-pre-wrap rounded-xl bg-[#FAF7F3] px-3 py-2 text-sm text-slate-700">“{data.completion_note}”</p>}
           {can('confirm_completion') ? (
             <div className="space-y-4">
               <button type="button" disabled={busy} className={ui.primary} onClick={() => void run(() => customerService.confirmCompletion(data.id), 'Completion confirmed. Thank you!')}>
                 Confirm completion
               </button>
               <form
-                className="space-y-2 border-t border-slate-100 pt-4"
+                className="space-y-2 border-t border-[#F3ECE5] pt-4"
                 onSubmit={(event) => {
                   event.preventDefault()
                   void run(() => customerService.reportIssue(data.id, issue.trim()), 'Issue sent. The partner will continue the work.').then((ok) => ok && setIssue(''))

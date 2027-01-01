@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { useLocation, useOutletContext, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom'
 import { authApi, getApiError } from '../../api'
 import { ErrorCard, LoadingCard } from '../../components/partner/Feedback'
 import KycStatusBadge from '../../components/partner/KycStatusBadge'
@@ -22,7 +22,6 @@ import {
   formatDateTime,
   partnerErrorMessage,
 } from '../../utils/partnerPresentation'
-import { PartnerProfileForm } from './EditPartnerProfilePage'
 import { PartnerKycSection } from './PartnerKycPage'
 import { PartnerKycStatusSection } from './KycStatusPage'
 
@@ -33,6 +32,9 @@ const TABS: { id: WorkspaceTab; label: string }[] = [
   { id: 'kyc', label: 'KYC documents' },
   { id: 'status', label: 'KYC status' },
 ]
+
+const CARD =
+  'rounded-2xl border border-[#F1E8DF] bg-white p-5 shadow-[0_4px_20px_rgba(120,72,30,0.05)]'
 
 function initialsFor(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean)
@@ -46,6 +48,7 @@ function initialsFor(name: string): string {
 function PartnerProfilePage() {
   const { user, onUserChange, onLoggedOut } = useOutletContext<PartnerOutletContext>()
   const location = useLocation()
+  const navigate = useNavigate()
   const locationState = location.state as { notice?: unknown } | null
   const [searchParams, setSearchParams] = useSearchParams()
   const tabParam = searchParams.get('tab')
@@ -62,9 +65,8 @@ function PartnerProfilePage() {
   const [kycError, setKycError] = useState('')
   const [kycReloadKey, setKycReloadKey] = useState(0)
 
-  const [flashNotice, setFlashNotice] = useState(
-    typeof locationState?.notice === 'string' ? locationState.notice : '',
-  )
+  const flashNotice =
+    typeof locationState?.notice === 'string' ? locationState.notice : ''
   const [roleSwitching, setRoleSwitching] = useState(false)
   const [roleSwitchError, setRoleSwitchError] = useState('')
   const [roleNotice, setRoleNotice] = useState('')
@@ -81,6 +83,12 @@ function PartnerProfilePage() {
   const [photoUploading, setPhotoUploading] = useState(false)
   const [photoProgress, setPhotoProgress] = useState<UploadProgress | null>(null)
   const photoInputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (searchParams.get('edit') === '1') {
+      navigate('/partner/profile/edit', { replace: true })
+    }
+  }, [searchParams, navigate])
 
   useEffect(() => {
     let cancelled = false
@@ -149,10 +157,6 @@ function PartnerProfilePage() {
           : user.partner_approval_status
   const activePartner = user.active_role === 'partner' && approvalStatus === 'approved'
   const kycStatus = kycData?.status ?? profileData?.kyc.status ?? null
-  const editing =
-    activeTab === 'profile' &&
-    searchParams.get('edit') === '1' &&
-    (!profile || profile.editable)
 
   useEffect(() => {
     if (!hasPhoto) {
@@ -210,16 +214,6 @@ function PartnerProfilePage() {
     setSearchParams(next, { replace: true })
     setRoleSwitchError('')
     setRoleNotice('')
-  }
-
-  function setEditMode(next: boolean) {
-    const params = new URLSearchParams(searchParams)
-    if (next) params.set('edit', '1')
-    else params.delete('edit')
-    setSearchParams(params, { replace: true })
-    setFlashNotice('')
-    setPhotoSuccess('')
-    setPhotoUploadError('')
   }
 
   function handlePhotoFileChange(selected: File | null) {
@@ -305,22 +299,17 @@ function PartnerProfilePage() {
     }
   }
 
-  function refreshAll() {
-    setProfileReloadKey((current) => current + 1)
-    setKycReloadKey((current) => current + 1)
-  }
-
   const statusLabel = kycStatus ? KYC_STATUS_LABELS[kycStatus] : ''
   const fileInputClass = (hasError: boolean) =>
-    `mt-1.5 block w-full cursor-pointer rounded-xl border bg-white text-sm text-slate-600 file:mr-3 file:cursor-pointer file:rounded-l-xl file:border-0 file:border-r file:border-solid file:border-slate-200 file:bg-slate-50 file:px-3.5 file:py-2.5 file:text-sm file:font-semibold file:text-slate-700 hover:file:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60 ${
-      hasError ? 'border-rose-400' : 'border-slate-200'
+    `mt-1.5 block w-full cursor-pointer rounded-xl border bg-white text-sm text-slate-600 file:mr-3 file:cursor-pointer file:rounded-l-xl file:border-0 file:border-r file:border-solid file:border-[#F1E8DF] file:bg-[#FFF8F1] file:px-3.5 file:py-2.5 file:text-sm file:font-semibold file:text-[#9A3412] hover:file:bg-[#FFF1E4] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 disabled:cursor-not-allowed disabled:opacity-60 ${
+      hasError ? 'border-rose-400' : 'border-[#EFE5DA]'
     }`
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-sm font-semibold text-indigo-700">Partner workspace</p>
+          <p className="text-sm font-semibold text-[#F25C05]">Partner workspace</p>
           <h1 className="mt-1 text-3xl font-semibold tracking-tight text-slate-900">
             Profile &amp; KYC
           </h1>
@@ -334,7 +323,7 @@ function PartnerProfilePage() {
       <div
         role="tablist"
         aria-label="Profile and KYC sections"
-        className="flex gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1 shadow-sm"
+        className="flex gap-1 overflow-x-auto rounded-2xl border border-[#F1E8DF] bg-white p-1 shadow-[0_4px_20px_rgba(120,72,30,0.05)]"
       >
         {TABS.map((tab) => {
           const selected = activeTab === tab.id
@@ -347,10 +336,10 @@ function PartnerProfilePage() {
               aria-selected={selected}
               aria-controls={`partner-panel-${tab.id}`}
               onClick={() => selectTab(tab.id)}
-              className={`shrink-0 rounded-xl px-4 py-2.5 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+              className={`shrink-0 rounded-xl px-4 py-2.5 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 ${
                 selected
-                  ? 'bg-indigo-50 text-indigo-800'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  ? 'bg-[#FFF1E4] text-[#C2410C]'
+                  : 'text-slate-600 hover:bg-[#FFF8F1] hover:text-slate-900'
               }`}
             >
               {tab.label}
@@ -479,7 +468,7 @@ function PartnerProfilePage() {
           {approvalStatus === null && (
             <section
               aria-labelledby="partner-profile-required-title"
-              className="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-5"
+              className="rounded-2xl border border-orange-200 bg-[#FFF8F1] p-5"
             >
               <h2 id="partner-profile-required-title" className="font-semibold text-slate-900">
                 Start your partner onboarding
@@ -512,7 +501,7 @@ function PartnerProfilePage() {
 
               <section
                 aria-labelledby="profile-completion-title"
-                className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+                className={CARD}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
@@ -525,12 +514,12 @@ function PartnerProfilePage() {
                         : 'Complete the remaining items to unlock KYC submission.'}
                     </p>
                   </div>
-                  <span className="text-2xl font-semibold tabular-nums text-indigo-700">
+                  <span className="text-2xl font-semibold tabular-nums text-[#C2410C]">
                     {profileData.profile_completion.percentage}%
                   </span>
                 </div>
                 <div
-                  className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100"
+                  className="mt-3 h-2 overflow-hidden rounded-full bg-[#F3ECE5]"
                   role="progressbar"
                   aria-label="Profile completion"
                   aria-valuemin={0}
@@ -538,7 +527,7 @@ function PartnerProfilePage() {
                   aria-valuenow={profileData.profile_completion.percentage}
                 >
                   <div
-                    className="h-full rounded-full bg-indigo-600 transition-[width]"
+                    className="h-full rounded-full bg-[#F25C05] transition-[width]"
                     style={{ width: `${profileData.profile_completion.percentage}%` }}
                   />
                 </div>
@@ -561,7 +550,7 @@ function PartnerProfilePage() {
                 <div className="space-y-6">
                   <section
                     aria-labelledby="partner-details-title"
-                    className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+                    className={CARD}
                   >
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
@@ -572,11 +561,11 @@ function PartnerProfilePage() {
                           Used for partner verification and delivery operations.
                         </p>
                       </div>
-                      {!editing && (!profile || profile.editable) && (
+                      {(!profile || profile.editable) && (
                         <button
                           type="button"
-                          onClick={() => setEditMode(true)}
-                          className="rounded-xl bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800 focus:outline-none focus:ring-4 focus:ring-indigo-200"
+                          onClick={() => navigate('/partner/profile/edit')}
+                          className="rounded-xl bg-[#F25C05] px-4 py-2 text-sm font-semibold text-white hover:bg-[#DC5200] focus:outline-none focus:ring-4 focus:ring-[#F25C05]/20"
                         >
                           {profile ? 'Edit profile' : 'Add details'}
                         </button>
@@ -584,44 +573,12 @@ function PartnerProfilePage() {
                     </div>
 
                     {!profile ? (
-                      editing ? (
-                        <PartnerProfileForm
-                          profile={null}
-                          onSaved={(result) => {
-                            setProfileData(result)
-                            setEditMode(false)
-                            setFlashNotice('Partner profile saved.')
-                            setKycReloadKey((current) => current + 1)
-                          }}
-                          onCancel={() => setEditMode(false)}
-                          onLocked={() => {
-                            setEditMode(false)
-                            refreshAll()
-                          }}
-                          onLoggedOut={onLoggedOut}
-                        />
-                      ) : (
-                        <p className="mt-4 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-600">
+                      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-[#EFE5DA] bg-[#FAF7F3] px-4 py-3">
+                        <p className="text-sm leading-6 text-slate-600">
                           No partner details saved yet. Add your date of birth, gender and address to get
                           started.
                         </p>
-                      )
-                    ) : editing && profile.editable ? (
-                      <PartnerProfileForm
-                        profile={profile}
-                        onSaved={(result) => {
-                          setProfileData(result)
-                          setEditMode(false)
-                          setFlashNotice('Partner profile saved.')
-                          setKycReloadKey((current) => current + 1)
-                        }}
-                        onCancel={() => setEditMode(false)}
-                        onLocked={() => {
-                          setEditMode(false)
-                          refreshAll()
-                        }}
-                        onLoggedOut={onLoggedOut}
-                      />
+                      </div>
                     ) : (
                       <>
                         {!profile.editable && (
@@ -688,7 +645,7 @@ function PartnerProfilePage() {
 
                   <section
                     aria-labelledby="account-details-title"
-                    className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+                    className={CARD}
                   >
                     <h2 id="account-details-title" className="font-semibold text-slate-900">
                       Account details
@@ -732,7 +689,7 @@ function PartnerProfilePage() {
                 <div className="space-y-6">
                   <section
                     aria-labelledby="profile-photo-title"
-                    className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+                    className={CARD}
                   >
                     <h2 id="profile-photo-title" className="font-semibold text-slate-900">
                       Profile photo
@@ -743,10 +700,10 @@ function PartnerProfilePage() {
 
                     <div className="mt-4 flex items-center gap-4">
                       {photoLoading ? (
-                        <div className="grid h-24 w-24 shrink-0 place-items-center rounded-2xl border border-slate-200 bg-slate-50">
+                        <div className="grid h-24 w-24 shrink-0 place-items-center rounded-2xl border border-[#F1E8DF] bg-[#FAF7F3]">
                           <span
                             aria-hidden="true"
-                            className="h-5 w-5 animate-spin rounded-full border-2 border-indigo-200 border-t-indigo-700"
+                            className="h-5 w-5 animate-spin rounded-full border-2 border-orange-200 border-t-[#F25C05]"
                           />
                           <span className="sr-only">Loading profile photo</span>
                         </div>
@@ -754,12 +711,12 @@ function PartnerProfilePage() {
                         <img
                           src={photoUrl}
                           alt="Your profile photo"
-                          className="h-24 w-24 shrink-0 rounded-2xl border border-slate-200 object-cover"
+                          className="h-24 w-24 shrink-0 rounded-2xl border border-[#F1E8DF] object-cover"
                         />
                       ) : (
                         <div
                           aria-hidden="true"
-                          className="grid h-24 w-24 shrink-0 place-items-center rounded-2xl bg-indigo-100 text-2xl font-semibold text-indigo-800"
+                          className="grid h-24 w-24 shrink-0 place-items-center rounded-2xl bg-[#FFF1E4] text-2xl font-semibold text-[#C2410C]"
                         >
                           {initialsFor(profileData.account.full_name)}
                         </div>
@@ -782,18 +739,18 @@ function PartnerProfilePage() {
                     </div>
 
                     {!profile ? (
-                      <p className="mt-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-600">
+                      <p className="mt-4 rounded-xl border border-[#F1E8DF] bg-[#FAF7F3] px-4 py-3 text-sm leading-6 text-slate-600">
                         Save your partner details first, then upload a profile photo.
                       </p>
                     ) : !profile.editable ? (
-                      <p className="mt-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-600">
+                      <p className="mt-4 rounded-xl border border-[#F1E8DF] bg-[#FAF7F3] px-4 py-3 text-sm leading-6 text-slate-600">
                         Photo changes are locked while KYC status is {statusLabel}.
                       </p>
                     ) : (
                       <form
                         onSubmit={handlePhotoUpload}
                         noValidate
-                        className="mt-4 space-y-3 border-t border-slate-100 pt-4"
+                        className="mt-4 space-y-3 border-t border-[#F3ECE5] pt-4"
                       >
                         <div>
                           <label
@@ -864,7 +821,7 @@ function PartnerProfilePage() {
                         <button
                           type="submit"
                           disabled={photoUploading}
-                          className="inline-flex items-center rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-800 focus:outline-none focus:ring-4 focus:ring-indigo-200 disabled:cursor-not-allowed disabled:opacity-60"
+                          className="inline-flex items-center rounded-xl bg-[#F25C05] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#DC5200] focus:outline-none focus:ring-4 focus:ring-[#F25C05]/20 disabled:cursor-not-allowed disabled:opacity-60"
                         >
                           {photoUploading
                             ? 'Uploading…'
@@ -914,9 +871,7 @@ function PartnerProfilePage() {
                 }}
                 onOpenStatus={() => selectTab('status')}
                 onOpenProfile={(shouldEdit) => {
-                  const params = new URLSearchParams()
-                  if (shouldEdit) params.set('edit', '1')
-                  setSearchParams(params, { replace: true })
+                  navigate(shouldEdit ? '/partner/profile/edit' : '/partner/profile')
                 }}
                 onLoggedOut={onLoggedOut}
               />

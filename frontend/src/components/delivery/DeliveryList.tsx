@@ -34,7 +34,7 @@ function DeliveryList({ items, basePath, emptyMessage, tone = 'partner' }: Deliv
       )
     }
     return (
-      <p className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-10 text-center text-sm text-slate-500">
+      <p className="rounded-2xl border border-dashed border-[#EFE5DA] bg-[#FFF9F4] px-5 py-10 text-center text-sm text-slate-500">
         {emptyMessage}
       </p>
     )
@@ -47,7 +47,7 @@ function DeliveryList({ items, basePath, emptyMessage, tone = 'partner' }: Deliv
           <li key={item.id}>
             <Link
               to={`${basePath}/${item.id}`}
-              className="group flex items-start gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 transition hover:border-[#F25C05]/40 hover:shadow-[0_6px_18px_rgba(242,92,5,0.08)] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30"
+              className="group flex items-start gap-3 rounded-2xl border border-[#F1E8DF] bg-white p-4 shadow-[0_4px_20px_rgba(120,72,30,0.04)] transition hover:border-[#F25C05]/40 hover:shadow-[0_6px_18px_rgba(242,92,5,0.08)] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30"
             >
               <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#FFF1E4] text-[#F25C05] transition group-hover:bg-[#FFE4CC]">
                 <CustomerIcon name="box" className="h-5 w-5" />
@@ -89,7 +89,7 @@ function DeliveryList({ items, basePath, emptyMessage, tone = 'partner' }: Deliv
         <li key={item.id}>
           <Link
             to={`${basePath}/${item.id}`}
-            className="block rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-indigo-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="block rounded-2xl border border-[#F1E8DF] bg-white p-4 shadow-[0_4px_20px_rgba(120,72,30,0.05)] transition hover:border-[#F25C05]/40 focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30"
           >
             <div className="flex flex-wrap items-start justify-between gap-2">
               <p className="font-semibold text-slate-900">

@@ -9,17 +9,13 @@ export function LoadingCard({ label, tone = 'partner' }: LoadingCardProps) {
   return (
     <div
       role="status"
-      className={`flex items-center gap-3 rounded-2xl border px-5 py-6 text-sm text-slate-500 shadow-sm ${
-        tone === 'customer' ? 'border-orange-100/80 bg-white' : 'border-slate-200 bg-white'
+      className={`flex items-center gap-3 rounded-2xl border bg-white px-5 py-6 text-sm text-slate-500 shadow-[0_4px_20px_rgba(120,72,30,0.05)] ${
+        tone === 'customer' ? 'border-orange-100/80' : 'border-[#F1E8DF]'
       }`}
     >
       <span
         aria-hidden="true"
-        className={`h-5 w-5 shrink-0 animate-spin rounded-full border-2 ${
-          tone === 'customer'
-            ? 'border-orange-100 border-t-[#F25C05]'
-            : 'border-indigo-100 border-t-indigo-700'
-        }`}
+        className="h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-orange-100 border-t-[#F25C05]"
       />
       {label}
     </div>

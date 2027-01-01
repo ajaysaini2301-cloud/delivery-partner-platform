@@ -299,3 +299,23 @@ def get_profile_photo(account: AccountContext) -> tuple[bytes, str]:
     except PrivateStorageError:
         raise PartnerProfileError("profile_photo_not_found", 404) from None
     return data, row[1]
+
+
+def get_public_profile_photo(partner_id: int) -> tuple[bytes, str]:
+    """Photo of an approved, active Partner for signed-in Customers to view."""
+    with get_db_connection() as conn:
+        row = conn.execute(
+            """SELECT p.profile_photo_storage_key, p.profile_photo_mime_type
+               FROM partner_profiles p
+               JOIN users u ON u.id = p.user_id
+               WHERE p.user_id = %s AND p.approval_status = 'approved'
+                 AND u.account_status = 'active'""",
+            (partner_id,),
+        ).fetchone()
+    if row is None or not row[0] or not row[1]:
+        raise PartnerProfileError("profile_photo_not_found", 404)
+    try:
+        data = read_private_file(row[0])
+    except PrivateStorageError:
+        raise PartnerProfileError("profile_photo_not_found", 404) from None
+    return data, row[1]

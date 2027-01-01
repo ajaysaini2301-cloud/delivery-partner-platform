@@ -10,27 +10,17 @@ export interface Coordinates {
   longitude: number
 }
 
-type GoogleMapsErrorCode =
-  | 'maps_key_missing'
-  | 'maps_load_failed'
-  | 'maps_auth_failed'
-  | 'geocode_failed'
+type LocationLookupErrorCode = 'lookup_failed' | 'network_error'
 
-export class GoogleMapsError extends Error {
+export class LocationLookupError extends Error {
   constructor(
     message: string,
-    readonly code: GoogleMapsErrorCode,
+    readonly code: LocationLookupErrorCode,
   ) {
     super(message)
-    this.name = 'GoogleMapsError'
+    this.name = 'LocationLookupError'
   }
 }
-
-export const GOOGLE_MAPS_SETUP_MESSAGE =
-  'Google Maps is not configured. Add VITE_GOOGLE_MAPS_API_KEY to frontend/.env, enable Maps JavaScript API, Places API (New) and Geocoding API, then restart the frontend server.'
-
-export const GOOGLE_MAPS_AUTH_FAILURE_MESSAGE =
-  'Google Maps rejected the API key. Check frontend/.env, the key restrictions (allowed HTTP referrers and APIs), billing and quota, then reload the page.'
 
 export interface PlaceSearchResult {
   id: string
@@ -39,87 +29,213 @@ export interface PlaceSearchResult {
   address: string
   latitude: number
   longitude: number
+  city?: string
+  state?: string
+  pincode?: string
+}
+
+export interface GeocodedAddress {
+  address: string
+  latitude: number
+  longitude: number
+  city?: string
+  state?: string
+  pincode?: string
+}
+
+interface PhotonProperties {
+  osm_id?: number | string
+  osm_type?: string
+  name?: string
+  housenumber?: string
+  street?: string
+  locality?: string
+  district?: string
+  city?: string
+  county?: string
+  state?: string
+  postcode?: string
+  country?: string
 }
 
 interface PhotonFeature {
-  properties?: {
-    osm_id?: number | string
-    osm_type?: string
-    name?: string
-    housenumber?: string
-    street?: string
-    district?: string
-    city?: string
-    county?: string
-    state?: string
-    postcode?: string
-    country?: string
-  }
+  properties?: PhotonProperties
   geometry?: { coordinates?: [number, number] }
+}
+
+interface NominatimAddress {
+  city?: string
+  town?: string
+  village?: string
+  suburb?: string
+  state_district?: string
+  state?: string
+  postcode?: string
 }
 
 interface NominatimResult {
   display_name?: string
   lat?: string
   lon?: string
+  address?: NominatimAddress
   error?: string
 }
 
+const FETCH_TIMEOUT_MS = 12000
+const INDIA_BBOX = '68,6,97,36'
+
 async function fetchJson(url: string): Promise<unknown> {
+  const controller = new AbortController()
+  const timeout = window.setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS)
   let response: Response
   try {
-    response = await fetch(url, { headers: { Accept: 'application/json' } })
+    response = await fetch(url, {
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    })
   } catch {
-    throw new GoogleMapsError(
+    throw new LocationLookupError(
       'Address lookup failed. Check your internet connection and try again.',
-      'geocode_failed',
+      'network_error',
     )
+  } finally {
+    window.clearTimeout(timeout)
   }
   if (!response.ok) {
-    throw new GoogleMapsError(
+    throw new LocationLookupError(
       'Address lookup is temporarily unavailable. Try again in a moment.',
-      'geocode_failed',
+      'lookup_failed',
     )
   }
-  return response.json()
+  try {
+    return await response.json()
+  } catch {
+    throw new LocationLookupError(
+      'Address lookup returned an unexpected response. Try again in a moment.',
+      'lookup_failed',
+    )
+  }
 }
 
-export async function searchAddressSuggestions(query: string, limit = 5): Promise<PlaceSearchResult[]> {
-  const trimmed = query.trim()
-  if (trimmed.length < 3) return []
-  const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(trimmed)}&limit=${limit}&lang=en&bbox=68,6,97,36`
+function clean(value: string | undefined | null): string {
+  return (value ?? '').trim()
+}
+
+function stripPincode(value: string): string {
+  return value
+    .replace(/\b\d{6}\b/g, '')
+    .replace(/\s*,\s*/g, ', ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[,\s]+|[,\s]+$/g, '')
+    .trim()
+}
+
+/**
+ * Photon works best with locality/landmark text and can return nothing for a
+ * pasted full postal address. Generate progressively simpler fallbacks such as
+ * "Vaishali Nagar, Jaipur" from "Flat 402, Shree Residency, Vaishali Nagar, Jaipur 302021".
+ */
+function queryVariants(raw: string): string[] {
+  const trimmed = raw.trim()
+  if (!trimmed) return []
+  const variants: string[] = []
+  const add = (value: string) => {
+    const next = value.trim()
+    if (next.length < 3) return
+    if (!variants.some((existing) => existing.toLowerCase() === next.toLowerCase())) {
+      variants.push(next)
+    }
+  }
+
+  add(trimmed)
+  add(stripPincode(trimmed))
+  add(trimmed.replace(/\s*,\s*/g, ' '))
+  add(stripPincode(trimmed.replace(/\s*,\s*/g, ' ')))
+
+  if (trimmed.includes(',')) {
+    const parts = trimmed
+      .split(',')
+      .map((part) => part.trim())
+      .filter(Boolean)
+    for (let index = 1; index < parts.length; index += 1) {
+      const remaining = parts.slice(index).join(', ')
+      add(remaining)
+      add(stripPincode(remaining))
+      if (index >= 1 && parts.length - index >= 2) {
+        const lastTwo = parts.slice(-2).join(', ')
+        add(lastTwo)
+        add(stripPincode(lastTwo))
+      }
+    }
+    // Also try a compact keyword query with punctuation removed.
+    add(stripPincode(trimmed.replace(/[,#]/g, ' ').replace(/\s+/g, ' ')))
+  }
+
+  return variants.slice(0, 8)
+}
+
+function parsePhotonFeature(feature: PhotonFeature, fallback: string, index: number): PlaceSearchResult | null {
+  const coordinates = feature.geometry?.coordinates
+  if (!coordinates || coordinates.length < 2) return null
+  const [longitude, latitude] = coordinates
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null
+  const props = feature.properties ?? {}
+  const name = clean(props.name)
+  const street = [clean(props.housenumber), clean(props.street)].filter(Boolean).join(' ').trim()
+  const primary = name || street || clean(props.city) || fallback
+  const segments = [
+    name,
+    street,
+    clean(props.district),
+    clean(props.city),
+    clean(props.state),
+    clean(props.postcode),
+    clean(props.country),
+  ].filter((part) => part.length > 0)
+  const unique = segments.filter((part, position) => segments.indexOf(part) === position)
+  const address = unique.length > 0 ? unique.join(', ') : primary
+  const secondary = unique.filter((part) => part !== primary).join(', ')
+  const city = clean(props.city) || clean(props.locality) || clean(props.district) || clean(props.county)
+  const state = clean(props.state)
+  const pincode = clean(props.postcode)
+  return {
+    id: `${props.osm_type ?? 'osm'}-${props.osm_id ?? `${latitude},${longitude}`}-${index}`,
+    primary,
+    secondary,
+    address,
+    latitude,
+    longitude,
+    ...(city ? { city } : {}),
+    ...(state ? { state } : {}),
+    ...(pincode ? { pincode } : {}),
+  }
+}
+
+async function photonSearch(query: string, limit: number): Promise<PlaceSearchResult[]> {
+  const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=${limit}&lang=en&bbox=${INDIA_BBOX}`
   const data = (await fetchJson(url)) as { features?: PhotonFeature[] }
   const features = Array.isArray(data.features) ? data.features : []
   const results: PlaceSearchResult[] = []
   for (const feature of features) {
-    const coordinates = feature.geometry?.coordinates
-    if (!coordinates || coordinates.length < 2) continue
-    const [longitude, latitude] = coordinates
-    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) continue
-    const props = feature.properties ?? {}
-    const name = (props.name ?? '').trim()
-    const street = [props.housenumber, props.street].filter(Boolean).join(' ').trim()
-    const primary = name || street || (props.city ?? '').trim() || trimmed
-    const segments = [name, street, props.district, props.city, props.state, props.postcode, props.country]
-      .map((part) => (part ?? '').trim())
-      .filter((part) => part.length > 0)
-    const unique = segments.filter((part, index) => segments.indexOf(part) === index)
-    const address = unique.length > 0 ? unique.join(', ') : primary
-    const secondary = unique.filter((part) => part !== primary).join(', ')
-    results.push({
-      id: `${props.osm_type ?? 'osm'}-${props.osm_id ?? `${latitude},${longitude}`}-${results.length}`,
-      primary,
-      secondary,
-      address,
-      latitude,
-      longitude,
-    })
+    const parsed = parsePhotonFeature(feature, query, results.length)
+    if (parsed) results.push(parsed)
   }
   return results
 }
 
-async function osmGeocode(address: string): Promise<GeocodedAddress | null> {
-  const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=in&accept-language=en&q=${encodeURIComponent(address)}`
+export async function searchAddressSuggestions(query: string, limit = 5): Promise<PlaceSearchResult[]> {
+  const variants = queryVariants(query)
+  for (const variant of variants) {
+    const results = await photonSearch(variant, limit)
+    if (results.length > 0) return results
+  }
+  return []
+}
+
+async function nominatimSearch(address: string): Promise<GeocodedAddress | null> {
+  const url =
+    `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=1` +
+    `&countrycodes=in&accept-language=en&q=${encodeURIComponent(address)}`
   const data = (await fetchJson(url)) as NominatimResult[] | NominatimResult
   const results = Array.isArray(data) ? data : [data]
   const first = results[0]
@@ -127,182 +243,81 @@ async function osmGeocode(address: string): Promise<GeocodedAddress | null> {
   const latitude = Number(first.lat)
   const longitude = Number(first.lon)
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null
+  const details = first.address
+  const city = clean(details?.city) || clean(details?.town) || clean(details?.village) || clean(details?.suburb)
+  const state = clean(details?.state)
+  const pincode = clean(details?.postcode)
   return {
-    address: first.display_name?.trim() || address.trim(),
+    address: clean(first.display_name) || address.trim(),
     latitude,
     longitude,
+    ...(city ? { city } : {}),
+    ...(state ? { state } : {}),
+    ...(pincode ? { pincode } : {}),
   }
-}
-
-async function osmReverse(coords: Coordinates): Promise<string | null> {
-  const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=en&lat=${coords.latitude}&lon=${coords.longitude}`
-  const data = (await fetchJson(url)) as NominatimResult
-  if (!data || data.error) return null
-  return data.display_name?.trim() || null
-}
-
-const SCRIPT_ID = 'dpp-google-maps-script'
-const CALLBACK_NAME = '__dppGoogleMapsInit'
-let loadingPromise: Promise<void> | null = null
-let pendingReject: ((reason: GoogleMapsError) => void) | null = null
-let authFailed = false
-const authFailureListeners = new Set<() => void>()
-
-declare global {
-  interface Window {
-    __dppGoogleMapsInit?: () => void
-    gm_authFailure?: () => void
-  }
-}
-
-function googleGlobal(): { maps?: typeof google.maps } | undefined {
-  return (globalThis as unknown as { google?: { maps?: typeof google.maps } }).google
-}
-
-export function googleMapsApiKey(): string {
-  return (import.meta.env.VITE_GOOGLE_MAPS_API_KEY ?? '').trim()
-}
-
-export function googleMapsConfigured(): boolean {
-  return googleMapsApiKey().length > 0
-}
-
-export function subscribeGoogleMapsAuthFailure(listener: () => void): () => void {
-  authFailureListeners.add(listener)
-  if (authFailed) listener()
-  return () => {
-    authFailureListeners.delete(listener)
-  }
-}
-
-function authFailureError(): GoogleMapsError {
-  return new GoogleMapsError(GOOGLE_MAPS_AUTH_FAILURE_MESSAGE, 'maps_auth_failed')
-}
-
-function gracefullyWrapLoadError(failure: unknown): GoogleMapsError {
-  if (failure instanceof GoogleMapsError) return failure
-  return new GoogleMapsError(
-    'Google Maps libraries could not load. Check your connection and API key restrictions, then reload the page.',
-    'maps_load_failed',
-  )
-}
-
-async function loadLibraries(): Promise<void> {
-  const maps = googleGlobal()?.maps
-  if (!maps?.importLibrary) {
-    throw new GoogleMapsError('Google Maps did not initialize. Reload the page and try again.', 'maps_load_failed')
-  }
-  await Promise.all([
-    google.maps.importLibrary('maps'),
-    google.maps.importLibrary('places'),
-    google.maps.importLibrary('marker'),
-    google.maps.importLibrary('geocoding'),
-  ])
-}
-
-export function loadGoogleMaps(): Promise<void> {
-  if (!googleMapsConfigured()) {
-    return Promise.reject(new GoogleMapsError(GOOGLE_MAPS_SETUP_MESSAGE, 'maps_key_missing'))
-  }
-  if (authFailed) return Promise.reject(authFailureError())
-  if (googleGlobal()?.maps?.importLibrary) {
-    return loadLibraries().catch((failure) => {
-      throw gracefullyWrapLoadError(failure)
-    })
-  }
-  if (loadingPromise) return loadingPromise
-
-  loadingPromise = new Promise<void>((resolve, reject) => {
-    pendingReject = reject
-    const previous = document.getElementById(SCRIPT_ID)
-    if (previous) previous.remove()
-
-    window.gm_authFailure = () => {
-      authFailed = true
-      loadingPromise = null
-      pendingReject?.(authFailureError())
-      pendingReject = null
-      authFailureListeners.forEach((listener) => listener())
-    }
-
-    const script = document.createElement('script')
-    script.id = SCRIPT_ID
-    script.async = true
-    script.defer = true
-    window.__dppGoogleMapsInit = () => {
-      loadLibraries()
-        .then(() => {
-          pendingReject = null
-          resolve()
-        })
-        .catch((failure) => {
-          loadingPromise = null
-          pendingReject = null
-          script.remove()
-          reject(gracefullyWrapLoadError(failure))
-        })
-    }
-    script.onerror = () => {
-      loadingPromise = null
-      pendingReject = null
-      script.remove()
-      reject(new GoogleMapsError(
-        'Google Maps could not load. Check your internet connection and API key restrictions, then try again.',
-        'maps_load_failed',
-      ))
-    }
-    script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(googleMapsApiKey())}&v=weekly&loading=async&callback=${CALLBACK_NAME}`
-    document.head.appendChild(script)
-  })
-  return loadingPromise
-}
-
-export async function reverseGeocode(coords: Coordinates): Promise<string | null> {
-  if (googleMapsConfigured()) {
-    try {
-      await loadGoogleMaps()
-      const geocoder = new google.maps.Geocoder()
-      const response = await geocoder.geocode({
-        location: { lat: coords.latitude, lng: coords.longitude },
-      })
-      const address = response.results[0]?.formatted_address?.trim()
-      if (address) return address
-    } catch {
-      // Fall back to OpenStreetMap reverse geocoding below.
-    }
-  }
-  return osmReverse(coords)
-}
-
-export interface GeocodedAddress {
-  address: string
-  latitude: number
-  longitude: number
 }
 
 export async function geocodeAddress(address: string): Promise<GeocodedAddress | null> {
-  if (googleMapsConfigured()) {
-    try {
-      await loadGoogleMaps()
-      const geocoder = new google.maps.Geocoder()
-      const response = await geocoder.geocode({ address, region: 'in' })
-      const first = response.results[0]
-      const location = first?.geometry?.location
-      if (first && location) {
-        return {
-          address: first.formatted_address?.trim() || address.trim(),
-          latitude: location.lat(),
-          longitude: location.lng(),
-        }
+  const variants = queryVariants(address)
+  for (const variant of variants) {
+    const results = await photonSearch(variant, 1)
+    const first = results[0]
+    if (first) {
+      return {
+        address: first.address || variant,
+        latitude: first.latitude,
+        longitude: first.longitude,
+        ...(first.city ? { city: first.city } : {}),
+        ...(first.state ? { state: first.state } : {}),
+        ...(first.pincode ? { pincode: first.pincode } : {}),
       }
-    } catch {
-      // Fall back to OpenStreetMap geocoding below.
     }
   }
-  return osmGeocode(address)
+  for (const variant of variants.slice(0, 3)) {
+    try {
+      const result = await nominatimSearch(variant)
+      if (result) return result
+    } catch {
+      // Try the next fallback query; the caller still gets a clear error if all fail.
+    }
+  }
+  return null
 }
 
-export function googleMapsErrorMessage(error: unknown): string {
-  if (error instanceof GoogleMapsError) return error.message
-  return 'Google Maps request failed. Check your connection, API key restrictions and quota, then try again.'
+async function photonReverse(coords: Coordinates): Promise<string | null> {
+  const url = `https://photon.komoot.io/reverse?lat=${coords.latitude}&lon=${coords.longitude}&lang=en&limit=1`
+  const data = (await fetchJson(url)) as { features?: PhotonFeature[] }
+  const first = Array.isArray(data.features) ? data.features[0] : undefined
+  if (!first) return null
+  const parsed = parsePhotonFeature(first, '', 0)
+  return parsed?.address ?? null
+}
+
+async function nominatimReverse(coords: Coordinates): Promise<string | null> {
+  const url =
+    `https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18` +
+    `&accept-language=en&lat=${coords.latitude}&lon=${coords.longitude}`
+  const data = (await fetchJson(url)) as NominatimResult
+  if (!data || data.error) return null
+  return clean(data.display_name) || null
+}
+
+export async function reverseGeocode(coords: Coordinates): Promise<string | null> {
+  try {
+    const address = await nominatimReverse(coords)
+    if (address) return address
+  } catch {
+    // Fall back to Photon reverse geocoding below.
+  }
+  try {
+    return await photonReverse(coords)
+  } catch {
+    return null
+  }
+}
+
+export function locationErrorMessage(error: unknown): string {
+  if (error instanceof LocationLookupError) return error.message
+  if (error instanceof Error && error.message) return error.message
+  return 'Address lookup failed. Check your internet connection and try again.'
 }

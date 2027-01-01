@@ -1,4 +1,5 @@
-import { api } from '../api'
+import axios from 'axios'
+import { ApiError, api, uploadApi } from '../api'
 import type {
   AgreementInput,
   AvailabilityResponse,
@@ -10,19 +11,72 @@ import type {
   NearbyPartner,
   NotificationItem,
   Page,
+  PartnerConversation,
   PartnerOffer,
   PartnerOfferDetail,
+  RequestAttachment,
+  ServicePartnerSelectionResult,
+  ServicePartnersResponse,
+  ServicePartnerSort,
+  WorkSchedule,
 } from '../types/delivery'
 
 const unwrap = <T>(promise: Promise<{ data: T }>) => promise.then(({ data }) => data)
 
+// Blob requests receive JSON error bodies as Blob objects, so decode them to
+// keep the stable API error code instead of collapsing every failure to generic.
+async function throwParsedBlobError(failure: unknown): Promise<never> {
+  if (axios.isAxiosError(failure) && failure.response?.data instanceof Blob) {
+    try {
+      const parsed: unknown = JSON.parse(await failure.response.data.text())
+      if (
+        parsed &&
+        typeof parsed === 'object' &&
+        'error' in parsed &&
+        typeof parsed.error === 'string'
+      ) {
+        throw new ApiError(parsed.error, failure.response.status)
+      }
+    } catch (parseFailure) {
+      if (parseFailure instanceof ApiError) throw parseFailure
+    }
+  }
+  throw failure
+}
+
 export const availabilityService = {
   get: () => unwrap(api.get<AvailabilityResponse>('/api/partner/availability')),
-  goOnline: (latitude: number, longitude: number) =>
-    unwrap(api.put<AvailabilityResponse>('/api/partner/availability', { status: 'online', latitude, longitude })),
-  goOffline: () => unwrap(api.put<AvailabilityResponse>('/api/partner/availability', { status: 'offline' })),
+  goOnline: (latitude: number, longitude: number, workStatus?: 'available' | 'busy') =>
+    unwrap(
+      api.put<AvailabilityResponse>('/api/partner/availability', {
+        status: 'online',
+        latitude,
+        longitude,
+        work_status: workStatus,
+      }),
+    ),
+  goOffline: (workStatus?: 'available' | 'busy') =>
+    unwrap(
+      api.put<AvailabilityResponse>('/api/partner/availability', {
+        status: 'offline',
+        work_status: workStatus,
+      }),
+    ),
+  updateWorkStatus: (workStatus: 'available' | 'busy') =>
+    unwrap(
+      api.get<AvailabilityResponse>('/api/partner/availability').then((current) =>
+        api.put<AvailabilityResponse>('/api/partner/availability', {
+          status: current.data.stored_status,
+          work_status: workStatus,
+          latitude: current.data.location?.latitude,
+          longitude: current.data.location?.longitude,
+        }),
+      ),
+    ),
   updateLocation: (latitude: number, longitude: number) =>
     unwrap(api.put<AvailabilityResponse>('/api/partner/location', { latitude, longitude })),
+  saveWorkSchedule: (schedule: WorkSchedule) =>
+    unwrap(api.put<AvailabilityResponse>('/api/partner/work-schedule', schedule)),
 }
 
 export const customerService = {
@@ -34,6 +88,16 @@ export const customerService = {
     ),
   createRequest: (input: CreateRequestInput | CreateQuoteRequestInput) =>
     unwrap(api.post<DeliveryDetail>('/api/customer/requests', input)),
+  uploadRequestAttachment: (requestId: number, file: File) => {
+    const form = new FormData()
+    form.append('attachment', file)
+    return unwrap(
+      uploadApi.post<{ attachment: RequestAttachment; attachments: RequestAttachment[] }>(
+        `/api/customer/requests/${requestId}/attachments`,
+        form,
+      ),
+    )
+  },
   listRequests: (status: string, offset = 0, limit = 20) =>
     unwrap(api.get<Page<DeliverySummary>>('/api/customer/requests', { params: { status: status || undefined, offset, limit } })),
   addOffers: (id: number, partnerIds: number[]) =>
@@ -46,6 +110,26 @@ export const customerService = {
     unwrap(api.post<DeliveryDetail>(`/api/customer/requests/${id}/release`, { reason: reason || undefined })),
   selectPartner: (id: number, offerId: number) =>
     unwrap(api.post<DeliveryDetail>(`/api/customer/requests/${id}/select`, { offer_id: offerId })),
+  removeOffer: (id: number, offerId: number) =>
+    unwrap(api.post<DeliveryDetail>(`/api/customer/requests/${id}/offers/${offerId}/remove`)),
+  listServicePartners: (
+    id: number,
+    params?: { max_distance_km?: number; sort?: ServicePartnerSort },
+  ) =>
+    unwrap(
+      api.get<ServicePartnersResponse>(`/api/customer/requests/${id}/partners`, {
+        params: {
+          max_distance_km: params?.max_distance_km,
+          sort: params?.sort,
+        },
+      }),
+    ),
+  selectServicePartner: (id: number, partnerId: number) =>
+    unwrap(
+      api.post<ServicePartnerSelectionResult>(`/api/customer/requests/${id}/select-partner`, {
+        partner_id: partnerId,
+      }),
+    ),
   confirmCompletion: (id: number) =>
     unwrap(api.post<DeliveryDetail>(`/api/customer/requests/${id}/confirm-completion`)),
   reportIssue: (id: number, reason: string) =>
@@ -74,6 +158,8 @@ export const partnerJobService = {
     unwrap(api.get<Page<DeliverySummary>>('/api/partner/deliveries', { params: { status: status || undefined, offset, limit } })),
   withdraw: (id: number, reason = '') =>
     unwrap(api.post(`/api/partner/deliveries/${id}/withdraw`, { reason: reason || undefined })),
+  listConversations: () =>
+    unwrap(api.get<{ items: PartnerConversation[] }>('/api/partner/conversations')),
   startWork: (id: number) => unwrap(api.post<DeliveryDetail>(`/api/partner/deliveries/${id}/start`)),
   postProgress: (id: number, note: string) =>
     unwrap(api.post<DeliveryDetail>(`/api/partner/deliveries/${id}/progress`, { note })),
@@ -86,6 +172,11 @@ export const partnerJobService = {
 
 export const deliveryService = {
   get: (id: number) => unwrap(api.get<DeliveryDetail>(`/api/deliveries/${id}`)),
+  requestAttachmentBlob: (requestId: number, attachmentId: number) =>
+    api
+      .get<Blob>(`/api/deliveries/${requestId}/attachments/${attachmentId}`, { responseType: 'blob' })
+      .then(({ data }) => data)
+      .catch(throwParsedBlobError),
   proposePrice: (id: number, amount: string) =>
     unwrap(api.post<DeliveryDetail>(`/api/deliveries/${id}/price`, { amount })),
   confirm: (id: number) => unwrap(api.post<DeliveryDetail>(`/api/deliveries/${id}/confirm`)),

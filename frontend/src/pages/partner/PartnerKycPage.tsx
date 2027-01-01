@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { getApiError } from '../../api'
 import DocumentUploadCard from '../../components/partner/DocumentUploadCard'
 import KycStatusBadge from '../../components/partner/KycStatusBadge'
@@ -87,7 +88,7 @@ export function PartnerKycSection({
       const updated = await partnerService.submitKyc()
       onDataChange(updated)
       setSubmitSuccess(
-        'KYC submitted for review. Your profile and documents are now locked while the application is reviewed.',
+        'KYC submitted for review. Your profile and documents are now locked while the application is reviewed. You can add or update your service in My Service; the admin reviews KYC and service together.',
       )
     } catch (failure) {
       const apiError = getApiError(failure)
@@ -127,7 +128,13 @@ export function PartnerKycSection({
             className="font-semibold underline underline-offset-2 focus:outline-none focus:ring-2 focus:ring-emerald-500"
           >
             View KYC status
-          </button>
+          </button>{' '}
+          <Link
+            to="/partner/service"
+            className="font-semibold underline underline-offset-2 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          >
+            Open My Service
+          </Link>
         </div>
       )}
       {downloadError && (
@@ -168,7 +175,7 @@ export function PartnerKycSection({
             <button
               type="button"
               onClick={() => onOpenProfile(data.profile_required)}
-              className="rounded-xl bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800 focus:outline-none focus:ring-4 focus:ring-indigo-200"
+              className="rounded-xl bg-[#F25C05] px-4 py-2 text-sm font-semibold text-white hover:bg-[#DC5200] focus:outline-none focus:ring-4 focus:ring-[#F25C05]/20"
             >
               {data.profile_required ? 'Add profile details' : 'Open profile'}
             </button>
@@ -211,7 +218,7 @@ export function PartnerKycSection({
         <section
           role="status"
           aria-labelledby="kyc-locked-title"
-          className="rounded-2xl border border-slate-200 bg-white p-5 text-sm leading-6 text-slate-700 shadow-sm"
+          className="rounded-2xl border border-[#F1E8DF] bg-white p-5 text-sm leading-6 text-slate-700 shadow-[0_4px_20px_rgba(120,72,30,0.05)]"
         >
           <div className="flex flex-wrap items-center gap-2">
             <KycStatusBadge status={data.status} />
@@ -228,6 +235,29 @@ export function PartnerKycSection({
                   ? 'Your KYC is approved and your partner profile is verified. Switch your active role to Delivery Partner from the Profile tab to use partner operations.'
                   : 'This KYC decision is final and the application cannot be edited.'}
           </p>
+          {['submitted', 'under_review'].includes(data.status) && (
+            <p className="mt-2">
+              You can add or update your service in My Service while KYC is under review. The admin
+              reviews your KYC and service together, and approving the application approves both.{' '}
+              <Link
+                to="/partner/service"
+                className="font-semibold text-[#C2410C] underline underline-offset-2 focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30"
+              >
+                Open My Service
+              </Link>
+            </p>
+          )}
+          {data.status === 'approved' && (
+            <p className="mt-2">
+              Manage your service details in My Service.{' '}
+              <Link
+                to="/partner/service"
+                className="font-semibold text-[#C2410C] underline underline-offset-2 focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30"
+              >
+                Open My Service
+              </Link>
+            </p>
+          )}
         </section>
       )}
 
@@ -255,7 +285,7 @@ export function PartnerKycSection({
 
       <section
         aria-labelledby="submit-kyc-title"
-        className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+        className="rounded-2xl border border-[#F1E8DF] bg-white p-5 shadow-[0_4px_20px_rgba(120,72,30,0.05)]"
       >
         <h2 id="submit-kyc-title" className="text-lg font-semibold text-slate-900">
           Submit KYC for review
@@ -333,7 +363,7 @@ export function PartnerKycSection({
                   type="button"
                   disabled={submitBusy}
                   onClick={() => void handleSubmit()}
-                  className="inline-flex items-center rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-800 focus:outline-none focus:ring-4 focus:ring-indigo-200 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex items-center rounded-xl bg-[#F25C05] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#DC5200] focus:outline-none focus:ring-4 focus:ring-[#F25C05]/20 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {submitBusy && (
                     <span
@@ -347,7 +377,7 @@ export function PartnerKycSection({
                   type="button"
                   disabled={submitBusy}
                   onClick={() => setConfirmingSubmit(false)}
-                  className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="rounded-xl border border-[#EFE5DA] bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-[#FFF8F1] focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   Cancel
                 </button>
@@ -360,14 +390,14 @@ export function PartnerKycSection({
                 setConfirmingSubmit(true)
                 setSubmitError('')
               }}
-              className="mt-5 inline-flex items-center rounded-xl bg-indigo-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-800 focus:outline-none focus:ring-4 focus:ring-indigo-200"
+              className="mt-5 inline-flex items-center rounded-xl bg-[#F25C05] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#DC5200] focus:outline-none focus:ring-4 focus:ring-[#F25C05]/20"
             >
               Submit KYC for review
             </button>
           )
         ) : (
           !locked && (
-            <p className="mt-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-600">
+            <p className="mt-4 rounded-xl border border-[#F1E8DF] bg-[#FAF7F3] px-4 py-3 text-sm leading-6 text-slate-600">
               {data.profile_required
                 ? 'Complete your partner profile to enable document uploads and submission.'
                 : 'Complete the checklist above to enable submission.'}

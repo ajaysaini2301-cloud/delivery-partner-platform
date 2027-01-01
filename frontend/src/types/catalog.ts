@@ -1,4 +1,5 @@
 import type { PartnerCard, SendLimits, ServiceMode } from './delivery'
+import type { KycStatus } from './partner'
 
 export type VehicleType = 'bicycle' | 'two_wheeler' | 'three_wheeler' | 'car' | 'van' | 'truck'
 export type PriceUnit = 'per_job' | 'per_hour' | 'per_visit' | 'per_day' | 'per_km'
@@ -69,6 +70,7 @@ export interface OwnServiceResponse {
   history: ServiceReviewEntry[]
   reviews: ReviewSummary
   completed_jobs: number
+  kyc_status: KycStatus | null
 }
 
 export interface MatchedPartner extends PartnerCard {
@@ -95,6 +97,19 @@ export interface ServiceSearchResponse {
   service_mode: ServiceMode | null
   radius_km: number | null
   items: ServiceSearchItem[]
+}
+
+/** Approved service offered by at least one approved Partner (dropdown option). */
+export interface ServiceOptionItem {
+  service_key: string
+  service_name: string
+  service_mode: ServiceMode
+  service_mode_label: string
+}
+
+export interface ServiceOptionsResponse {
+  service_mode: ServiceMode | null
+  items: ServiceOptionItem[]
 }
 
 export interface MatchesResponse {

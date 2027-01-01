@@ -80,9 +80,21 @@ function AdminReviewPanel({
   const decisionTargets = allowed.filter(
     (target): target is DecisionAction => target !== 'under_review',
   )
-  const visibleOptions = DECISION_OPTIONS.filter((option) =>
+  const pendingService =
+    application.service?.approval_status === 'pending' ? application.service : null
+  const visibleOptions: DecisionOption[] = DECISION_OPTIONS.filter((option) =>
     decisionTargets.includes(option.value),
-  )
+  ).map((option) => {
+    if (option.value !== 'approved') return option
+    return {
+      ...option,
+      description: pendingService
+        ? `Approves KYC and the partner's pending service "${pendingService.service_name}" together. Unlocks partner role activation and customer matching. Final decision.`
+        : application.service
+          ? 'Approves KYC and unlocks partner role activation. The existing service keeps its current status. Final decision.'
+          : 'Approves KYC and unlocks partner role activation. No service is attached yet; any service added later is reviewed separately. Final decision.',
+    }
+  })
   const reviewStarted = ['under_review', 'approved', 'rejected', 'resubmission_required'].includes(
     currentStatus,
   )
@@ -192,7 +204,9 @@ function AdminReviewPanel({
     }
     const successMessage =
       action === 'approved'
-        ? 'Application approved. Partner role activation is now unlocked.'
+        ? pendingService
+          ? `Application approved. KYC and "${pendingService.service_name}" are approved together; partner role activation is now unlocked.`
+          : 'Application approved. Partner role activation is now unlocked.'
         : action === 'rejected'
           ? 'Application rejected. This decision is final.'
           : 'Resubmission requested. The partner can replace the selected documents.'
@@ -201,7 +215,9 @@ function AdminReviewPanel({
 
   const submitLabel =
     action === 'approved'
-      ? 'Approve application'
+      ? pendingService
+        ? 'Approve KYC & service'
+        : 'Approve application'
       : action === 'rejected'
         ? 'Reject application'
         : action === 'resubmission_required'
@@ -275,6 +291,20 @@ function AdminReviewPanel({
           )
         })}
       </ol>
+
+      {pendingService && currentStatus !== 'approved' && currentStatus !== 'rejected' && (
+        <div className="mt-4 rounded-2xl border border-indigo-200 bg-indigo-50 p-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-indigo-700">
+            Combined approval
+          </p>
+          <p className="mt-1 text-sm leading-6 text-indigo-950">
+            Pending service: <span className="font-semibold">{pendingService.service_name}</span>.{' '}
+            {decisionTargets.includes('approved')
+              ? "Approving this application approves the partner's KYC and this service together."
+              : 'This service will be approved together with KYC when the application is approved.'}
+          </p>
+        </div>
+      )}
 
       {canStartReview && (
         <div className="mt-4 rounded-2xl border border-sky-200 bg-sky-50 p-4">

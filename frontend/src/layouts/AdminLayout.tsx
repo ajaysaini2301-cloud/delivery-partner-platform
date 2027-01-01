@@ -58,36 +58,36 @@ function AdminLayout({ admin }: AdminLayoutProps) {
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
-      <header className="border-b border-slate-200 bg-white">
+      <header className="border-b border-[#1E2F55] bg-[#14213D]">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
           <Link
             to="/admin/dashboard"
-            className="flex items-center gap-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="flex items-center gap-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#F25C05]"
           >
             <span
               aria-hidden="true"
-              className="grid h-10 w-10 place-items-center rounded-xl bg-slate-900 text-sm font-bold text-white"
+              className="grid h-10 w-10 place-items-center rounded-xl bg-[#F25C05] text-sm font-bold text-white"
             >
               A
             </span>
             <span>
-              <span className="block text-sm font-semibold text-slate-900">Admin console</span>
-              <span className="block text-xs text-slate-500">Delivery Partner Platform</span>
+              <span className="block text-sm font-semibold text-white">Admin console</span>
+              <span className="block text-xs text-slate-300">Delivery Partner Platform</span>
             </span>
           </Link>
 
           <div className="flex flex-wrap items-center gap-2">
             <div className="mr-1 text-right">
-              <p className="max-w-[14rem] truncate text-sm font-semibold text-slate-800">
+              <p className="max-w-[14rem] truncate text-sm font-semibold text-white">
                 {admin.full_name}
               </p>
-              <p className="max-w-[14rem] truncate text-xs text-slate-500">{admin.email}</p>
+              <p className="max-w-[14rem] truncate text-xs text-slate-300">{admin.email}</p>
             </div>
             <button
               type="button"
               disabled={loggingOut}
               onClick={() => void handleLogout()}
-              className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+              className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#F25C05] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {loggingOut ? 'Logging out…' : 'Log out'}
             </button>
@@ -99,10 +99,10 @@ function AdminLayout({ admin }: AdminLayoutProps) {
             <NavLink
               to="/admin/dashboard"
               className={({ isActive }) =>
-                `shrink-0 rounded-xl px-3.5 py-2 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                `shrink-0 rounded-xl px-3.5 py-2 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-[#F25C05] ${
                   isActive
-                    ? 'bg-indigo-50 text-indigo-800'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                    ? 'bg-white/15 text-white'
+                    : 'text-slate-300 hover:bg-white/10 hover:text-white'
                 }`
               }
             >
@@ -111,10 +111,10 @@ function AdminLayout({ admin }: AdminLayoutProps) {
             <NavLink
               to="/admin/applications"
               className={({ isActive }) =>
-                `shrink-0 rounded-xl px-3.5 py-2 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                `shrink-0 rounded-xl px-3.5 py-2 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-[#F25C05] ${
                   isActive
-                    ? 'bg-indigo-50 text-indigo-800'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                    ? 'bg-white/15 text-white'
+                    : 'text-slate-300 hover:bg-white/10 hover:text-white'
                 }`
               }
             >
@@ -123,10 +123,10 @@ function AdminLayout({ admin }: AdminLayoutProps) {
             <NavLink
               to="/admin/services"
               className={({ isActive }) =>
-                `shrink-0 rounded-xl px-3.5 py-2 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                `shrink-0 rounded-xl px-3.5 py-2 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-[#F25C05] ${
                   isActive
-                    ? 'bg-indigo-50 text-indigo-800'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                    ? 'bg-white/15 text-white'
+                    : 'text-slate-300 hover:bg-white/10 hover:text-white'
                 }`
               }
             >
@@ -135,10 +135,10 @@ function AdminLayout({ admin }: AdminLayoutProps) {
             <NavLink
               to="/admin/reports"
               className={({ isActive }) =>
-                `shrink-0 rounded-xl px-3.5 py-2 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                `shrink-0 rounded-xl px-3.5 py-2 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-[#F25C05] ${
                   isActive
-                    ? 'bg-indigo-50 text-indigo-800'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                    ? 'bg-white/15 text-white'
+                    : 'text-slate-300 hover:bg-white/10 hover:text-white'
                 }`
               }
             >

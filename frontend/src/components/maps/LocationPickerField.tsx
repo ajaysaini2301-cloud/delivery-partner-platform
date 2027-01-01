@@ -398,7 +398,7 @@ function LocationPickerField({
           )}
         </div>
       </div>
-      <p className="mt-1.5 text-[11px] leading-4 text-slate-500">
+      <p className="mt-1.5 text-xs leading-4 text-slate-500">
         Address search uses OpenStreetMap — no Google Maps API key is needed.
       </p>
       {searching && (

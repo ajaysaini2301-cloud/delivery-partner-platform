@@ -140,7 +140,7 @@ function AdminDocumentList({ userId, documents, onSessionExpired }: AdminDocumen
                       <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
                         v{doc.version}
                       </span>
-                      <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700">
+                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-[#14213D]">
                         {fileTypeLabel(doc.mime_type)}
                       </span>
                     </div>
@@ -156,7 +156,7 @@ function AdminDocumentList({ userId, documents, onSessionExpired }: AdminDocumen
                       type="button"
                       disabled={busy !== null}
                       onClick={() => void handlePreview(doc)}
-                      className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#F25C05] disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {isPreviewing ? 'Opening…' : 'Preview'}
                     </button>
@@ -164,7 +164,7 @@ function AdminDocumentList({ userId, documents, onSessionExpired }: AdminDocumen
                       type="button"
                       disabled={busy !== null}
                       onClick={() => void handleDownload(doc)}
-                      className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-[#F25C05] disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {isDownloading ? 'Downloading…' : 'Download'}
                     </button>
@@ -193,14 +193,14 @@ function AdminDocumentList({ userId, documents, onSessionExpired }: AdminDocumen
                 <a
                   href={preview.url}
                   download={preview.filename}
-                  className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#F25C05]"
                 >
                   Download
                 </a>
                 <button
                   type="button"
                   onClick={() => setPreview(null)}
-                  className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-[#F25C05]"
                 >
                   Close
                 </button>

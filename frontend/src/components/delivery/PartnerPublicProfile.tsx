@@ -111,12 +111,12 @@ export function PartnerVerificationBadges({ card }: { card: PartnerCard | null }
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
       {card.kyc_verified && (
-        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
           <CustomerIcon name="check" className="h-3 w-3" /> KYC verified
         </span>
       )}
       {card.service_approved && (
-        <span className="inline-flex items-center gap-1 rounded-full bg-[#FFF1E4] px-2 py-0.5 text-[11px] font-semibold text-[#C2410C]">
+        <span className="inline-flex items-center gap-1 rounded-full bg-[#FFF1E4] px-2 py-0.5 text-xs font-semibold text-[#C2410C]">
           <CustomerIcon name="check" className="h-3 w-3" /> Service approved
         </span>
       )}

@@ -4,7 +4,7 @@ import { Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import AccountPanel from './AccountPanel'
 import { authApi, getApiError } from './api'
 import type { AuthUser, UserRole } from './api'
-import { ScooterLogo } from './components/customer/CustomerArt'
+import { BrandBadge } from './components/common/BrandMark'
 import NotFoundPage from './pages/NotFoundPage'
 const AdminDashboardPage = lazy(() => import('./pages/admin/AdminDashboardPage'))
 const AdminApplicationDetailPage = lazy(() => import('./pages/admin/AdminApplicationDetailPage'))
@@ -446,9 +446,7 @@ function App() {
               <div className="absolute -bottom-20 -left-14 h-52 w-52 rounded-full bg-white/10 blur-3xl" />
               <div className="relative">
                 <div className="flex items-center gap-2.5">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white/15 ring-1 ring-white/25">
-                    <ScooterLogo className="h-6 w-6 text-white" />
-                  </span>
+                  <BrandBadge className="h-11 w-11" />
                   <span className="text-sm font-extrabold leading-[1.2] tracking-wide">
                     Delivery Partner
                     <br />
@@ -456,7 +454,7 @@ function App() {
                   </span>
                 </div>
                 <div className="mt-10 max-w-[230px]">
-                  <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-white/80">Move together</p>
+                  <p className="text-xs font-bold uppercase tracking-[0.2em] text-white/80">Move together</p>
                   <h1 className="mt-2.5 text-[27px] font-extrabold leading-[1.12]">One account. Every delivery.</h1>
                   <p className="mt-3 text-sm leading-6 text-white/85">
                     Switch roles, open your workspace and manage every delivery from one place.
@@ -470,10 +468,8 @@ function App() {
 
             <section className="px-5 py-4 sm:px-7 sm:py-5">
               <div className="mb-4 flex items-center gap-2 md:hidden">
-                <span className="grid h-8 w-8 place-items-center rounded-xl bg-[#FFF1E4] text-[#F25C05]">
-                  <ScooterLogo className="h-5 w-5" />
-                </span>
-                <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#F25C05]">Delivery Partner Platform</p>
+                <BrandBadge className="h-9 w-9" />
+                <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#C2410C]">Delivery Partner Platform</p>
               </div>
               <AccountPanel
                 user={currentUser}
@@ -494,9 +490,7 @@ function App() {
               <div className="absolute -bottom-24 -left-16 h-64 w-64 rounded-full bg-white/10 blur-3xl" />
               <div className="relative">
                 <div className="flex items-center gap-3">
-                  <span className="grid h-11 w-11 place-items-center rounded-2xl bg-white/15 ring-1 ring-white/25">
-                    <ScooterLogo className="h-7 w-7 text-white" />
-                  </span>
+                  <BrandBadge className="h-12 w-12" />
                   <span className="font-extrabold tracking-wide">Delivery Partner Platform</span>
                 </div>
                 <div className="mt-24 max-w-sm">
@@ -511,8 +505,8 @@ function App() {
             <section className="px-5 py-8 sm:px-10 sm:py-10 lg:px-14">
               <div className="mx-auto max-w-lg">
                 <div className="mb-8 md:hidden">
-                  <p className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.14em] text-[#F25C05]">
-                    <ScooterLogo className="h-5 w-5 text-[#F25C05]" />
+                  <p className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.14em] text-[#C2410C]">
+                    <BrandBadge className="h-7 w-7" />
                     Delivery Partner Platform
                   </p>
                 </div>
@@ -542,7 +536,7 @@ function App() {
                     loginStage === 'identifier' ? (
                       <>
                         <div className="mb-7">
-                          <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#F25C05]">Welcome back</p>
+                          <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#C2410C]">Welcome back</p>
                           <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900">Log in to your account</h2>
                           <p className="mt-2 text-sm leading-6 text-slate-500">Enter your email address or mobile number and we’ll send you a one-time code. No password needed.</p>
                         </div>
@@ -589,7 +583,7 @@ function App() {
                     ) : (
                       <>
                         <div className="mb-7">
-                          <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#F25C05]">One-time code</p>
+                          <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#C2410C]">One-time code</p>
                           <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900">Enter verification code</h2>
                           <p className="mt-2 text-sm leading-6 text-slate-500">We sent a six-digit code to your email address or mobile number. It expires after 10 minutes.</p>
                         </div>
@@ -661,7 +655,7 @@ function App() {
                   ) : page === 'register' ? (
                     <>
                       <div className="mb-7">
-                        <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#F25C05]">Get started</p>
+                        <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#C2410C]">Get started</p>
                         <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900">Create your account</h2>
                         <p className="mt-2 text-sm leading-6 text-slate-500">Enter your details and choose whether you want to verify by email or mobile.</p>
                       </div>
@@ -730,7 +724,7 @@ function App() {
                   ) : page === 'verify' ? (
                     <>
                       <div className="mb-7">
-                        <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#F25C05]">Contact verification</p>
+                        <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#C2410C]">Contact verification</p>
                         <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900">Verify your contact</h2>
                         <p className="mt-2 text-sm leading-6 text-slate-500">
                           Enter the six-digit code sent to your {registrationChannel === 'email' ? 'email address' : 'mobile number'}. Codes expire after 10 minutes.

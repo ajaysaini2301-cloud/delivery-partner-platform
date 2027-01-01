@@ -45,7 +45,7 @@ function ConversationRow({
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
             <p className="truncate text-sm font-bold text-slate-900">{conversation.customer_name}</p>
-            <span className="shrink-0 text-[10px] text-slate-500">
+            <span className="shrink-0 text-xs text-slate-500">
               {formatDateTime(conversation.last_message_at)}
             </span>
           </div>
@@ -56,7 +56,7 @@ function ConversationRow({
               {conversation.last_message}
             </span>
             {!conversation.can_send && (
-              <span className="shrink-0 rounded-full bg-stone-100 px-1.5 py-0.5 text-[10px] font-semibold text-stone-600">
+              <span className="shrink-0 rounded-full bg-stone-100 px-1.5 py-0.5 text-xs font-semibold text-stone-600">
                 Read only
               </span>
             )}
@@ -91,7 +91,7 @@ function PartnerMessagesPage() {
     <div className="space-y-5">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.12em] text-[#F25C05]">Inbox</p>
+          <p className="text-xs font-bold uppercase tracking-[0.12em] text-[#C2410C]">Inbox</p>
           <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">Messages</h1>
           <p className="mt-1 max-w-2xl text-sm text-slate-600">
             Every chat with your customers for active and completed jobs. Completed chats stay
@@ -116,7 +116,7 @@ function PartnerMessagesPage() {
 
       {items.length === 0 && !showDetail ? (
         <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-[#EFE5DA] bg-[#FFF9F4] px-5 py-12 text-center">
-          <span className="grid h-11 w-11 place-items-center rounded-full bg-[#FFF1E4] text-[#F25C05]">
+          <span className="grid h-11 w-11 place-items-center rounded-full bg-[#FFF1E4] text-[#C2410C]">
             <CustomerIcon name="chat" className="h-5 w-5" />
           </span>
           <p className="text-sm font-bold text-slate-800">No customer chats yet</p>
@@ -130,7 +130,7 @@ function PartnerMessagesPage() {
             <section className={`${card} p-3`}>
               <div className="flex items-center justify-between px-1.5 pb-2 pt-1">
                 <h2 className="text-sm font-bold text-slate-900">Conversations</h2>
-                <span className="rounded-full bg-[#FFF1E4] px-2 py-0.5 text-[11px] font-bold text-[#C2410C]">
+                <span className="rounded-full bg-[#FFF1E4] px-2 py-0.5 text-xs font-bold text-[#C2410C]">
                   {items.length}
                 </span>
               </div>
@@ -222,7 +222,7 @@ function PartnerMessagesPage() {
               </div>
             ) : (
               <div className="flex h-full min-h-[260px] flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-[#EFE5DA] bg-[#FFF9F4] px-5 py-10 text-center">
-                <span className="grid h-11 w-11 place-items-center rounded-full bg-[#FFF1E4] text-[#F25C05]">
+                <span className="grid h-11 w-11 place-items-center rounded-full bg-[#FFF1E4] text-[#C2410C]">
                   <CustomerIcon name="chat" className="h-5 w-5" />
                 </span>
                 <p className="text-sm font-bold text-slate-800">Select a conversation</p>

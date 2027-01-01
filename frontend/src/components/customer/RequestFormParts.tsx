@@ -29,11 +29,11 @@ export function StepCard({
       className="scroll-mt-24 rounded-2xl border border-[#F1E8DF] bg-white p-5 shadow-[0_4px_20px_rgba(120,72,30,0.05)] sm:p-6"
     >
       <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#FFF1E4] text-[#F25C05]">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#FFF1E4] text-[#C2410C]">
           <CustomerIcon name={icon} className="h-5 w-5" />
         </span>
         <div className="min-w-0">
-          <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#F25C05]">Step {step}</p>
+          <p className="text-xs font-bold uppercase tracking-[0.12em] text-[#C2410C]">Step {step}</p>
           <h2 className="text-base font-extrabold text-slate-900">{title}</h2>
           <p className="mt-0.5 text-xs leading-5 text-slate-500">{subtitle}</p>
         </div>
@@ -54,7 +54,7 @@ export function SummaryRow({
 }) {
   return (
     <div>
-      <dt className="text-[10.5px] font-bold uppercase tracking-wide text-slate-400">{label}</dt>
+      <dt className="text-xs font-bold uppercase tracking-wide text-slate-400">{label}</dt>
       <dd
         className={`mt-0.5 whitespace-pre-line break-words text-sm font-semibold leading-5 ${
           muted ? 'text-slate-400' : 'text-slate-800'
@@ -126,7 +126,7 @@ export function ReviewModal({
       >
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#F25C05]">Almost there</p>
+            <p className="text-xs font-bold uppercase tracking-[0.12em] text-[#C2410C]">Almost there</p>
             <h2 id="review-request-title" className="mt-1 text-lg font-extrabold tracking-tight text-slate-900">
               Review your request
             </h2>
@@ -148,7 +148,7 @@ export function ReviewModal({
         <dl className="mt-4 min-h-0 flex-1 space-y-3 overflow-y-auto rounded-xl border border-[#F1E8DF] bg-[#FFFBF7] p-4 text-sm">
           {rows.map((row) => (
             <div key={row.label} className="grid gap-0.5 sm:grid-cols-[112px_minmax(0,1fr)] sm:gap-3">
-              <dt className="text-[10.5px] font-bold uppercase tracking-wide text-slate-500 sm:pt-0.5">
+              <dt className="text-xs font-bold uppercase tracking-wide text-slate-500 sm:pt-0.5">
                 {row.label}
               </dt>
               <dd className="whitespace-pre-line break-words font-medium leading-5 text-slate-800">

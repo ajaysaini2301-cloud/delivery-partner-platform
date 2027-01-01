@@ -8,7 +8,7 @@ function CustomerRequestsPage() {
     <div className="space-y-5">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#F25C05]">My Orders</p>
+          <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#C2410C]">My Orders</p>
           <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-[28px]">
             My delivery orders
           </h1>

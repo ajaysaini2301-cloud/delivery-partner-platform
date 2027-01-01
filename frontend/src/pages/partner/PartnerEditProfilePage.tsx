@@ -53,7 +53,7 @@ function PartnerEditProfilePage() {
         >
           ← Back to profile
         </Link>
-        <p className="mt-4 text-sm font-semibold text-[#F25C05]">Partner workspace</p>
+        <p className="mt-4 text-sm font-semibold text-[#C2410C]">Partner workspace</p>
         <h1 className="mt-1 text-3xl font-semibold tracking-tight text-slate-900">
           {profile ? 'Edit partner profile' : 'Add partner details'}
         </h1>

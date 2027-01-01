@@ -317,7 +317,7 @@ export function PartnerKycStatusSection({
               <button
                 type="button"
                 onClick={onOpenDocuments}
-                className="rounded-md text-sm font-semibold text-[#F25C05] hover:text-[#C2410C] hover:underline focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30"
+                className="rounded-md text-sm font-semibold text-[#C2410C] hover:text-[#9A3412] hover:underline focus:outline-none focus:ring-2 focus:ring-[#F25C05]/30"
               >
                 Manage documents
               </button>

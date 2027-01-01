@@ -22,7 +22,7 @@ const STATUS_LABEL: Record<string, string> = {
 
 const STATUS_BAR: Record<string, string> = {
   completed: 'bg-emerald-500',
-  open: 'bg-indigo-500',
+  open: 'bg-[#1E2F55]',
   reserved: 'bg-sky-500',
   confirmed: 'bg-sky-500',
   picked_up: 'bg-sky-500',
@@ -45,7 +45,7 @@ function QueueCard({ to, label, value, hint }: QueueCardProps) {
   return (
     <Link
       to={to}
-      className={`group rounded-2xl border p-5 shadow-sm transition focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+      className={`group rounded-2xl border p-5 shadow-sm transition focus:outline-none focus:ring-2 focus:ring-[#F25C05] ${
         urgent
           ? 'border-amber-200 bg-amber-50 hover:border-amber-300'
           : 'border-slate-200 bg-white hover:border-slate-300'
@@ -55,7 +55,7 @@ function QueueCard({ to, label, value, hint }: QueueCardProps) {
       <p className={`mt-2 text-3xl font-semibold ${urgent ? 'text-amber-900' : 'text-slate-900'}`}>{value}</p>
       <p className="mt-1 text-xs text-slate-600">
         {urgent ? hint : 'Nothing waiting'}
-        <span aria-hidden="true" className="ml-1 text-indigo-700 group-hover:underline">
+        <span aria-hidden="true" className="ml-1 text-[#14213D] group-hover:underline">
           Open →
         </span>
       </p>
@@ -94,7 +94,7 @@ function AdminDashboardPage() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-indigo-700">Overview</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-[#14213D]">Overview</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
             Welcome, {admin.full_name.split(' ')[0]}
           </h1>
@@ -106,7 +106,7 @@ function AdminDashboardPage() {
             type="button"
             onClick={reload}
             disabled={refreshing}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-60"
+            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#F25C05] disabled:opacity-60"
           >
             {refreshing ? 'Refreshing…' : 'Refresh'}
           </button>
@@ -176,7 +176,7 @@ function AdminDashboardPage() {
                   <li key={day.date} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
                     <span className="text-xs font-semibold text-slate-700">{day.count}</span>
                     <div
-                      className="w-full rounded-t-lg bg-indigo-500"
+                      className="w-full rounded-t-lg bg-[#1E2F55]"
                       style={{ height: `${Math.max(4, (day.count / maxDay) * 100)}%`, opacity: day.count ? 1 : 0.25 }}
                       title={`${day.date}: ${day.count}`}
                     />
@@ -215,7 +215,7 @@ function AdminDashboardPage() {
             <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
               <div className="flex items-baseline justify-between">
                 <h2 className="text-lg font-semibold text-slate-900">Oldest KYC waiting</h2>
-                <Link to="/admin/applications" className="text-sm font-semibold text-indigo-700 hover:underline">
+                <Link to="/admin/applications" className="text-sm font-semibold text-[#14213D] hover:underline">
                   View all
                 </Link>
               </div>
@@ -227,7 +227,7 @@ function AdminDashboardPage() {
                     <li key={item.user_id}>
                       <Link
                         to={`/admin/applications/${item.user_id}`}
-                        className="flex items-center justify-between gap-3 rounded-lg py-3 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        className="flex items-center justify-between gap-3 rounded-lg py-3 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#F25C05]"
                       >
                         <span>
                           <span className="block text-sm font-semibold text-slate-900">{item.full_name}</span>
@@ -248,7 +248,7 @@ function AdminDashboardPage() {
             <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
               <div className="flex items-baseline justify-between">
                 <h2 className="text-lg font-semibold text-slate-900">Services pending approval</h2>
-                <Link to="/admin/services" className="text-sm font-semibold text-indigo-700 hover:underline">
+                <Link to="/admin/services" className="text-sm font-semibold text-[#14213D] hover:underline">
                   View all
                 </Link>
               </div>

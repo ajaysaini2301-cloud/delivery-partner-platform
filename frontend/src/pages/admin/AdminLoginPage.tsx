@@ -81,7 +81,7 @@ function AdminLoginPage() {
   }
 
   const inputClass = (field: keyof LoginFieldErrors) =>
-    `mt-1.5 block w-full rounded-xl border bg-white px-3.5 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 ${
+    `mt-1.5 block w-full rounded-xl border bg-white px-3.5 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1E2F55] focus:ring-4 focus:ring-slate-200 ${
       fieldErrors[field] ? 'border-rose-400' : 'border-slate-200'
     }`
 
@@ -91,7 +91,7 @@ function AdminLoginPage() {
         <div className="mb-5 flex items-center justify-between gap-3">
           <Link
             to="/"
-            className="rounded-lg text-sm font-semibold text-slate-600 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="rounded-lg text-sm font-semibold text-slate-600 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#F25C05]"
           >
             ← Back to main site
           </Link>
@@ -101,7 +101,7 @@ function AdminLoginPage() {
         </div>
 
         <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xl shadow-slate-200/60 sm:p-8">
-          <p className="text-sm font-semibold text-indigo-700">Internal operations</p>
+          <p className="text-sm font-semibold text-[#14213D]">Internal operations</p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight">Admin sign in</h1>
           <p className="mt-2 text-sm leading-6 text-slate-500">
             Use the Admin account provisioned from the server CLI. Customer and Delivery Partner
@@ -173,7 +173,7 @@ function AdminLoginPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword((visible) => !visible)}
-                  className="absolute inset-y-0 right-3 my-auto h-8 rounded px-1 text-xs font-semibold text-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="absolute inset-y-0 right-3 my-auto h-8 rounded px-1 text-xs font-semibold text-[#14213D] focus:outline-none focus:ring-2 focus:ring-[#F25C05]"
                   aria-pressed={showPassword}
                 >
                   {showPassword ? 'Hide' : 'Show'}
@@ -189,7 +189,7 @@ function AdminLoginPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="mt-2 flex w-full items-center justify-center rounded-xl bg-indigo-700 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-800 focus:outline-none focus:ring-4 focus:ring-indigo-200 disabled:cursor-not-allowed disabled:opacity-60"
+              className="mt-2 flex w-full items-center justify-center rounded-xl bg-[#14213D] px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#14213D] focus:outline-none focus:ring-4 focus:ring-slate-300 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {submitting ? (
                 <>

@@ -105,7 +105,7 @@ function AdminPhotoPanel({
           <a
             href={url}
             download={`partner-${userId}-profile-photo`}
-            className="inline-flex rounded-lg text-xs font-semibold text-indigo-700 hover:underline focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="inline-flex rounded-lg text-xs font-semibold text-[#14213D] hover:underline focus:outline-none focus:ring-2 focus:ring-[#F25C05]"
           >
             Download photo
           </a>
